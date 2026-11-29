@@ -1,4 +1,4 @@
 {
-  "versao": "2.0",
-  "notas": "Barra inferior presa de vez, tutorial para quem entra pela primeira vez, nome no PDF e especialidade em destaque nos relatórios."
+  "versao": "2.1",
+  "notas": "Criar conta ficou mais fácil: o usuário aceita espaço e acento (são ajustados sozinhos) e os campos não se apagam quando aparece um erro."
 }

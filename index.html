@@ -379,9 +379,9 @@ const FB_CFG = {
 };
 const FBV = '10.14.1';
 const DOMINIO = '@plantonista.app';
-const VERSAO = '2.0';
+const VERSAO = '2.1';
 let HAVIA_CACHE = false; try { HAVIA_CACHE = Object.keys(localStorage).some(k => k.startsWith('plantonista:cache:')); } catch (e) {} // já usava o app antes desta versão
-const NOTAS_VERSAO = 'Barra inferior presa de vez, tutorial para quem entra pela primeira vez, nome no PDF e especialidade em destaque nos relatórios.';
+const NOTAS_VERSAO = 'Criar conta ficou mais fácil: o usuário aceita espaço e acento (são ajustados sozinhos) e os campos não se apagam quando aparece um erro.';
 
 /* ---------- Ícones ---------- */
 const IC = {
@@ -675,6 +675,8 @@ const tg = (name, on) => `<label class="tg"><input type="checkbox" name="${name}
 /* =========================================================
    LOGIN
    ========================================================= */
+let loginVals = {};
+const normUser = v => String(v || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '').replace(/\.{2,}/g, '.').slice(0, 24);
 function renderLogin(modo = 'entrar', erro = '') {
   if (!erro && S.loginErr) { erro = S.loginErr; modo = S.loginModo || modo; }
   S.loginErr = ''; S.loginModo = '';
@@ -692,10 +694,13 @@ function renderLogin(modo = 'entrar', erro = '') {
     <button class="link" type="button" id="trocaModo">${novo ? 'Já tenho conta' : 'Criar conta com convite'}</button>
   </form>`;
   $('#trocaModo').onclick = () => renderLogin(novo ? 'entrar' : 'criar');
+  { const f0 = $('#flogin'); if (loginVals.u) f0.u.value = loginVals.u; if (loginVals.c && f0.c) f0.c.value = loginVals.c; }
+  $('#flogin').u.addEventListener('blur', e => { const n = normUser(e.target.value); if (n && n !== e.target.value.trim()) e.target.value = n; });
   $('#flogin').onsubmit = async e => {
     e.preventDefault();
-    const f = e.target, u = f.u.value.trim().toLowerCase(), s = f.s.value;
-    if (!/^[a-z0-9._-]{3,24}$/.test(u)) return renderLogin(modo, 'Use de 3 a 24 caracteres: letras, números, ponto, hífen ou sublinhado.');
+    const f = e.target, u = normUser(f.u.value), s = f.s.value;
+    loginVals = { u: f.u.value, c: f.c ? f.c.value : '' };
+    if (u.length < 3) return renderLogin(modo, 'O usuário precisa ter pelo menos 3 letras ou números.');
     const btn = f.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Aguarde…';
     try {
       if (!novo) { await FB.au.signInWithEmailAndPassword(FB.auth, u + DOMINIO, s); return; }
@@ -704,6 +709,7 @@ function renderLogin(modo = 'entrar', erro = '') {
       const cred = await FB.au.createUserWithEmailAndPassword(FB.auth, u + DOMINIO, s);
       try {
         await FB.fs.setDoc(FB.fs.doc(FB.db, 'users', cred.user.uid), { username:u, convite:f.c.value.trim(), criado:Date.now() });
+        if (u !== f.u.value.trim()) setTimeout(() => toast('Seu usuário para entrar é: ' + u), 1500);
       } catch (err) {
         S.loginErr = err.code === 'permission-denied' ? 'Código de convite inválido. Confira letras maiúsculas e minúsculas.' : 'Não foi possível criar a conta (' + (err.code || err.message) + ').'; S.loginModo = 'criar';
         S.criando = false;
