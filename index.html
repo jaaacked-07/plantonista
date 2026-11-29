@@ -379,9 +379,9 @@ const FB_CFG = {
 };
 const FBV = '10.14.1';
 const DOMINIO = '@plantonista.app';
-const VERSAO = '2.1';
+const VERSAO = '2.2';
 let HAVIA_CACHE = false; try { HAVIA_CACHE = Object.keys(localStorage).some(k => k.startsWith('plantonista:cache:')); } catch (e) {} // já usava o app antes desta versão
-const NOTAS_VERSAO = 'Criar conta ficou mais fácil: o usuário aceita espaço e acento (são ajustados sozinhos) e os campos não se apagam quando aparece um erro.';
+const NOTAS_VERSAO = 'O usuário pode ter qualquer caractere: símbolos, números, pontos e acentos.';
 
 /* ---------- Ícones ---------- */
 const IC = {
@@ -676,7 +676,10 @@ const tg = (name, on) => `<label class="tg"><input type="checkbox" name="${name}
    LOGIN
    ========================================================= */
 let loginVals = {};
-const normUser = v => String(v || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '').replace(/\.{2,}/g, '.').slice(0, 24);
+const normUser = v => String(v || '').trim().toLowerCase();
+// Usuário livre (símbolos, acentos, espaço). Os simples continuam como antes; os demais viram um e-mail interno codificado.
+const userEmail = u => (/^[a-z0-9._-]+$/.test(u) && !u.startsWith('xx--') ? u : 'xx--' + [...new TextEncoder().encode(u)].map(b => b.toString(16).padStart(2, '0')).join('')) + DOMINIO;
+const emailUser = e => { const l = String(e || '').replace(DOMINIO, ''); if (!l.startsWith('xx--')) return l; try { return new TextDecoder().decode(new Uint8Array(l.slice(4).match(/../g).map(h => parseInt(h, 16)))); } catch (x) { return l; } };
 function renderLogin(modo = 'entrar', erro = '') {
   if (!erro && S.loginErr) { erro = S.loginErr; modo = S.loginModo || modo; }
   S.loginErr = ''; S.loginModo = '';
@@ -695,21 +698,20 @@ function renderLogin(modo = 'entrar', erro = '') {
   </form>`;
   $('#trocaModo').onclick = () => renderLogin(novo ? 'entrar' : 'criar');
   { const f0 = $('#flogin'); if (loginVals.u) f0.u.value = loginVals.u; if (loginVals.c && f0.c) f0.c.value = loginVals.c; }
-  $('#flogin').u.addEventListener('blur', e => { const n = normUser(e.target.value); if (n && n !== e.target.value.trim()) e.target.value = n; });
   $('#flogin').onsubmit = async e => {
     e.preventDefault();
     const f = e.target, u = normUser(f.u.value), s = f.s.value;
     loginVals = { u: f.u.value, c: f.c ? f.c.value : '' };
-    if (u.length < 3) return renderLogin(modo, 'O usuário precisa ter pelo menos 3 letras ou números.');
+    if ([...u].length < 3) return renderLogin(modo, 'O usuário precisa ter pelo menos 3 caracteres.');
+    if (new TextEncoder().encode(u).length > 30) return renderLogin(modo, 'Usuário muito longo. Use até 30 caracteres.');
     const btn = f.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Aguarde…';
     try {
-      if (!novo) { await FB.au.signInWithEmailAndPassword(FB.auth, u + DOMINIO, s); return; }
+      if (!novo) { await FB.au.signInWithEmailAndPassword(FB.auth, userEmail(u), s); return; }
       if (s !== f.s2.value) return renderLogin(modo, 'As senhas não conferem.');
       S.criando = true;
-      const cred = await FB.au.createUserWithEmailAndPassword(FB.auth, u + DOMINIO, s);
+      const cred = await FB.au.createUserWithEmailAndPassword(FB.auth, userEmail(u), s);
       try {
         await FB.fs.setDoc(FB.fs.doc(FB.db, 'users', cred.user.uid), { username:u, convite:f.c.value.trim(), criado:Date.now() });
-        if (u !== f.u.value.trim()) setTimeout(() => toast('Seu usuário para entrar é: ' + u), 1500);
       } catch (err) {
         S.loginErr = err.code === 'permission-denied' ? 'Código de convite inválido. Confira letras maiúsculas e minúsculas.' : 'Não foi possível criar a conta (' + (err.code || err.message) + ').'; S.loginModo = 'criar';
         S.criando = false;
@@ -1970,7 +1972,7 @@ function novidades() {
 setTimeout(novidades, 1200);
 
 async function entrar(u) {
-  S.uid = u.uid; S.user = (u.email || '').replace(DOMINIO, '');
+  S.uid = u.uid; S.user = emailUser(u.email);
   if (localStorage.getItem(LS('perfil:' + u.uid))) { listen(); return render(); }
   let temPerfil = true;
   try { const d = await FB.fs.getDoc(FB.fs.doc(FB.db, 'users', u.uid)); temPerfil = d.exists(); } catch (e) { temPerfil = !(e && e.code === 'permission-denied') ? true : false; }
