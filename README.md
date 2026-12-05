@@ -6,7 +6,7 @@ Agenda de plantões com controle financeiro. App web (PWA) em arquivo único, pu
 - Firebase: projeto `plantonista-87e46` (login + dados de cada usuário)
 - Lembretes: `.github/workflows/notificacoes.yml` + `scripts/notify.mjs` (GitHub Actions + Web Push), usam o segredo `FIREBASE_SA`
 - Regras do Firestore: `firestore.rules` (colar no console do Firebase)
-- Código de convite para novas contas: Firestore → coleção `config` → documento `app` → campo `convite`
+- Novas contas: livres (só usuário e senha). Para bloquear alguém: Firestore → `users/{uid}` → campo `bloqueado: true`
 
 ## Publicar uma atualização (aviso automático nos apps instalados)
 A cada mudança no app, aumente a versão em **três** lugares, com o mesmo número:

@@ -379,7 +379,7 @@ const FB_CFG = {
 };
 const FBV = '10.14.1';
 const DOMINIO = '@plantonista.app';
-const VERSAO = '2.2';
+const VERSAO = '2.3';
 let HAVIA_CACHE = false; try { HAVIA_CACHE = Object.keys(localStorage).some(k => k.startsWith('plantonista:cache:')); } catch (e) {} // já usava o app antes desta versão
 const NOTAS_VERSAO = 'O usuário pode ter qualquer caractere: símbolos, números, pontos e acentos.';
 
@@ -690,18 +690,17 @@ function renderLogin(modo = 'entrar', erro = '') {
     <div class="tag">Sua agenda de plantões que também cuida do seu dinheiro.</div>
     <label class="f"><span>Usuário</span><input class="in" name="u" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
     <label class="f"><span>Senha</span><input class="in" type="password" name="s" autocomplete="${novo ? 'new-password' : 'current-password'}" required minlength="6"></label>
-    ${novo ? `<label class="f"><span>Confirmar senha</span><input class="in" type="password" name="s2" autocomplete="new-password" required></label>
-    <label class="f"><span>Código de convite</span><input class="in" name="c" autocapitalize="none" autocorrect="off" required></label>` : ''}
+    ${novo ? `<label class="f"><span>Confirmar senha</span><input class="in" type="password" name="s2" autocomplete="new-password" required></label>` : ''}
     ${erro ? `<div class="err">${esc(erro)}</div>` : ''}
     <button class="btn p w" type="submit">${novo ? 'Criar conta' : 'Entrar'}</button>
-    <button class="link" type="button" id="trocaModo">${novo ? 'Já tenho conta' : 'Criar conta com convite'}</button>
+    <button class="link" type="button" id="trocaModo">${novo ? 'Já tenho conta' : 'Criar conta'}</button>
   </form>`;
   $('#trocaModo').onclick = () => renderLogin(novo ? 'entrar' : 'criar');
-  { const f0 = $('#flogin'); if (loginVals.u) f0.u.value = loginVals.u; if (loginVals.c && f0.c) f0.c.value = loginVals.c; }
+  { const f0 = $('#flogin'); if (loginVals.u) f0.u.value = loginVals.u; }
   $('#flogin').onsubmit = async e => {
     e.preventDefault();
     const f = e.target, u = normUser(f.u.value), s = f.s.value;
-    loginVals = { u: f.u.value, c: f.c ? f.c.value : '' };
+    loginVals = { u: f.u.value };
     if ([...u].length < 3) return renderLogin(modo, 'O usuário precisa ter pelo menos 3 caracteres.');
     if (new TextEncoder().encode(u).length > 30) return renderLogin(modo, 'Usuário muito longo. Use até 30 caracteres.');
     const btn = f.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Aguarde…';
@@ -711,9 +710,9 @@ function renderLogin(modo = 'entrar', erro = '') {
       S.criando = true;
       const cred = await FB.au.createUserWithEmailAndPassword(FB.auth, userEmail(u), s);
       try {
-        await FB.fs.setDoc(FB.fs.doc(FB.db, 'users', cred.user.uid), { username:u, convite:f.c.value.trim(), criado:Date.now() });
+        await FB.fs.setDoc(FB.fs.doc(FB.db, 'users', cred.user.uid), { username:u, criado:Date.now() });
       } catch (err) {
-        S.loginErr = err.code === 'permission-denied' ? 'Código de convite inválido. Confira letras maiúsculas e minúsculas.' : 'Não foi possível criar a conta (' + (err.code || err.message) + ').'; S.loginModo = 'criar';
+        S.loginErr = 'Não foi possível criar a conta (' + (err.code || err.message) + ').'; S.loginModo = 'criar';
         S.criando = false;
         await cred.user.delete().catch(() => FB.au.signOut(FB.auth));
         if (S.loginErr) renderLogin();
@@ -1980,21 +1979,19 @@ async function entrar(u) {
   try { localStorage.setItem(LS('perfil:' + u.uid), '1'); } catch (e) {}
   listen(); render();
 }
-function concluirCadastro(u, erro = '') {
+async function concluirCadastro(u, erro = '') {
+  if (!erro) {
+    try { await FB.fs.setDoc(FB.fs.doc(FB.db, 'users', u.uid), { username:S.user, criado:Date.now() }); try { localStorage.setItem(LS('perfil:' + u.uid), '1'); } catch (e) {} listen(); render(); return; }
+    catch (err) { erro = 'Não foi possível concluir o cadastro (' + (err.code || err.message) + '). Confira a internet e tente de novo.'; }
+  }
   $('#nav').classList.add('hide');
   $('#app').innerHTML = `<form class="login" id="fcad">
     <div class="logo">Plantonista</div>
-    <div class="tag">Falta só confirmar o código de convite para liberar sua conta <b>${esc(S.user)}</b>.</div>
-    <label class="f"><span>Código de convite</span><input class="in" name="c" autocapitalize="none" autocorrect="off" required></label>
-    ${erro ? `<div class="err">${esc(erro)}</div>` : ''}
-    <button class="btn p w" type="submit">Concluir cadastro</button>
+    <div class="err">${esc(erro)}</div>
+    <button class="btn p w" type="submit">Tentar de novo</button>
     <button class="link" type="button" id="sairCad">Sair</button></form>`;
   $('#sairCad').onclick = () => FB.au.signOut(FB.auth);
-  $('#fcad').onsubmit = async e => {
-    e.preventDefault();
-    try { await FB.fs.setDoc(FB.fs.doc(FB.db, 'users', u.uid), { username:S.user, convite:e.target.c.value.trim(), criado:Date.now() }); listen(); render(); }
-    catch (err) { concluirCadastro(u, err.code === 'permission-denied' ? 'Código de convite inválido. Confira letras maiúsculas e minúsculas.' : 'Não foi possível concluir (' + (err.code || err.message) + ').'); }
-  };
+  $('#fcad').onsubmit = e => { e.preventDefault(); concluirCadastro(u); };
 }
 (async function iniciar() {
   if ('serviceWorker' in navigator) {

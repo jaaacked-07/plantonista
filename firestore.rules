@@ -1,10 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    function codigoConvite() {
-      return get(/databases/$(db)/documents/config/app).data.get('convite', '');
-    }
-    // Código de convite e chaves secretas: ninguém lê pelo app
+    // Configurações e chaves secretas: ninguém lê pelo app
     match /config/{doc} { allow read, write: if false; }
     match /secrets/{doc} { allow read, write: if false; }
     // Chave pública das notificações
@@ -15,11 +12,12 @@ service cloud.firestore {
     // Dados de cada usuário: só o próprio usuário
     match /users/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
+      // Criar conta é livre (sem código de convite); a administradora ainda pode bloquear com bloqueado: true
       allow create: if request.auth != null && request.auth.uid == uid
-                    && request.resource.data.convite == codigoConvite();
+                    && request.resource.data.get('bloqueado', false) != true;
       allow update: if request.auth != null && request.auth.uid == uid
-                    && request.resource.data.convite == resource.data.convite
-                    && resource.data.get('bloqueado', false) != true;
+                    && resource.data.get('bloqueado', false) != true
+                    && request.resource.data.get('bloqueado', false) == resource.data.get('bloqueado', false);
       allow delete: if false;
       match /{col}/{id} {
         allow read, write: if request.auth != null && request.auth.uid == uid
