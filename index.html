@@ -257,6 +257,15 @@ input,select,textarea{font-size:16px}
 .dia .bar.cg::after{content:'';position:absolute;right:2px;top:2px;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.75}
 .dia .bar.passado.cg::after{right:15px}
 svg.mini-ch{width:13px;height:13px;margin-left:-2px;opacity:.6}
+.vh{border-left:4px solid var(--lc);padding:2px 0 2px 12px;margin-bottom:12px}
+.vh>b{font-size:19px;font-weight:600}
+.vh .tagp{vertical-align:3px}
+.vh-s{margin-top:4px}
+.vh-s .feito-b,.vh-s .afz{margin-left:0;font-size:11.5px;padding:1px 7px}
+.vl{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--linha2);font-size:14.5px}
+.vl:first-child{border-top:0}
+.vl>span{color:var(--cinza);font-size:13px;padding-top:1px}
+.vl small{display:block;color:var(--cinza2);font-size:12.5px;margin-top:2px}
 .det{border:1px solid var(--linha);border-radius:4px;background:var(--branco);padding:10px 12px;margin-bottom:12px}
 .det summary{font-size:14px;color:var(--cinza);cursor:pointer}
 .det summary span{color:var(--tinta);font-family:var(--mono)}
@@ -399,9 +408,9 @@ const FB_CFG = {
 };
 const FBV = '10.14.1';
 const DOMINIO = '@plantonista.app';
-const VERSAO = '2.4';
+const VERSAO = '2.5';
 let HAVIA_CACHE = false; try { HAVIA_CACHE = Object.keys(localStorage).some(k => k.startsWith('plantonista:cache:')); } catch (e) {} // já usava o app antes desta versão
-const NOTAS_VERSAO = 'Origem do plantão (Fixo ou Coringa, com o nome de quem você pegou), plantões feitos destacados em todo o app, gráfico fiel ao que já foi recebido e relatório reorganizado com filtro por local ou especialidade.';
+const NOTAS_VERSAO = 'Tocar num plantão agora abre os detalhes dele; para mudar, toque em Editar.';
 
 /* ---------- Ícones ---------- */
 const IC = {
@@ -1537,6 +1546,33 @@ function formPlantao(id, preset = {}) {
   };
 }
 
+/* ---------- Detalhes do plantão (abre antes de editar) ---------- */
+function verPlantao(id) {
+  const p = S.plantoes.find(x => x.id === id); if (!p) return;
+  const l = loc(p.localId), st = status(p), tg = tagP(p), fz = feito(p);
+  const linha = (rot, val) => val ? `<div class="vl"><span>${rot}</span><div>${val}</div></div>` : '';
+  const pag = p.pago ? `<span style="color:var(--verde)">✓ Pago em ${ddmmaa(p.dataPago)}</span>${p.valorPago !== total(p) ? `<small>esperado ${money(total(p))}</small>` : ''}`
+    : st === 'atrasado' ? `<span style="color:var(--verm)">! Atrasado · era ${ddmmaa(p.prev)}</span><small>${diffD(HOJE, p.prev)} dias de atraso</small>`
+    : p.prev ? `<span style="color:#A86400">Em aberto · previsto ${ddmmaa(p.prev)}</span>` : '<span style="color:#A86400">Em aberto · sem data de pagamento</span>';
+  const b = openSheet('Plantão', `
+    <div class="vh" style="--lc:${l.cor}"><b>${esc(l.nome)}</b>${tg ? ` <span class="tagp tagg" style="--c:${corTag(tg)}">${esc(tg)}</span>` : ''}${p.importante ? ' <span class="star">★</span>' : ''}
+      <div class="vh-s"><span class="${fz ? 'feito-b' : 'afz'}">${fz ? '✓ feito' : 'a fazer'}</span></div></div>
+    <div class="card" style="padding:4px 14px">
+      ${linha('Data', dataLonga(p.data) + (p.data === HOJE ? ' · hoje' : ''))}
+      ${linha('Horário', `${horarioTxt(p)} <small>${hh(dur(p))}${cruza(p) ? ' · termina no dia seguinte' : ''}</small>`)}
+      ${linha('Origem', origemTxt(p) ? esc(origemTxt(p)) : '<span class="muted">não informada</span>')}
+      ${linha('Valor', `<b class="mono">${money(ef(p))}</b>${p.dividido ? `<small>÷ dividido com ${esc(p.colega || 'colega')} · −${money(desconto(p))} do cheio ${money(p.valor)}</small>` : ''}`)}
+      ${p.extra ? linha('Adicional', `${money(p.extra)}${p.extraDesc ? `<small>${esc(p.extraDesc)}</small>` : ''}`) : ''}
+      ${linha('Pagamento', pag)}
+      ${p.notaSolicitada ? linha('Solicitado', ddmmaa(p.notaSolicitada)) : ''}
+      ${p.nota ? linha('Observação', esc(p.nota)) : ''}
+      ${p.semLembrete ? linha('Lembrete', '<span class="muted">desligado</span>') : ''}
+    </div>
+    <div class="btns" style="margin-top:14px"><button class="btn p" data-v="ed">${ic('ed')}Editar</button><button class="btn" data-v="pg">${ic('ok')}${p.pago ? 'Desfazer pago' : 'Marcar pago'}</button></div>`);
+  b.querySelector('[data-v=ed]').onclick = () => { closeSheet(); formPlantao(id); };
+  b.querySelector('[data-v=pg]').onclick = async () => { closeSheet(); if (p.pago) { await despagar([achaRec(id)]); toast('Pagamento desfeito'); } else formPagar(id); };
+}
+
 /* ---------- Pagamento ---------- */
 function achaRec(id) { return recebiveis().find(r => r.id === id); }
 function formPagar(id) {
@@ -1821,7 +1857,7 @@ document.addEventListener('click', async e => {
     case 'tagCor': S.cfg.tagCores = { ...(S.cfg.tagCores || {}), [a.dataset.t]: a.dataset.v }; saveCfg(); return render();
     case 'enviarAgora': await envia(); render(); return toast(Object.keys(pendLoad()).length ? 'Ainda sem conexão. Vou tentar de novo sozinho.' : 'Tudo enviado para a nuvem');
     case 'okInstala': localStorage.setItem(LS('dicaInstala'), '1'); return render();
-    case 'editP': { const pp = S.plantoes.find(x => x.id === id); if (pp && a.classList.contains('bar')) S.sel = pp.data; return formPlantao(id); }
+    case 'editP': { const pp = S.plantoes.find(x => x.id === id); if (pp && a.classList.contains('bar')) S.sel = pp.data; return a.classList.contains('pc-ed') ? formPlantao(id) : verPlantao(id); }
     case 'novoP': return formPlantao(null, { data: S.sel });
     case 'addMod': return addModelo(id, S.sel);
     case 'pagar': return formPagar(id);

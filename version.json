@@ -1,4 +1,4 @@
 {
-  "versao": "2.4",
-  "notas": "Origem do plantão (Fixo ou Coringa, com o nome de quem você pegou), plantões feitos destacados em todo o app, gráfico fiel ao que já foi recebido e relatório reorganizado com filtro por local ou especialidade."
+  "versao": "2.5",
+  "notas": "Tocar num plantão agora abre os detalhes dele; para mudar, toque em Editar."
 }
