@@ -266,6 +266,7 @@ svg.mini-ch{width:13px;height:13px;margin-left:-2px;opacity:.6}
 .vl:first-child{border-top:0}
 .vl>span{color:var(--cinza);font-size:13px;padding-top:1px}
 .vl small{display:block;color:var(--cinza2);font-size:12.5px;margin-top:2px}
+.dia .fname{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-top:auto;font-style:italic;font-family:var(--serif);font-size:9px;line-height:11px;letter-spacing:-.2px;color:var(--roxo-esc);overflow:hidden;word-break:normal;overflow-wrap:normal;padding:0;opacity:.9}
 .det{border:1px solid var(--linha);border-radius:4px;background:var(--branco);padding:10px 12px;margin-bottom:12px}
 .det summary{font-size:14px;color:var(--cinza);cursor:pointer}
 .det summary span{color:var(--tinta);font-family:var(--mono)}
@@ -408,9 +409,9 @@ const FB_CFG = {
 };
 const FBV = '10.14.1';
 const DOMINIO = '@plantonista.app';
-const VERSAO = '2.5';
+const VERSAO = '2.6';
 let HAVIA_CACHE = false; try { HAVIA_CACHE = Object.keys(localStorage).some(k => k.startsWith('plantonista:cache:')); } catch (e) {} // já usava o app antes desta versão
-const NOTAS_VERSAO = 'Tocar num plantão agora abre os detalhes dele; para mudar, toque em Editar.';
+const NOTAS_VERSAO = 'Folgas e férias podem ter um nome, que aparece no calendário.';
 
 /* ---------- Ícones ---------- */
 const IC = {
@@ -869,11 +870,12 @@ function vAgenda() {
     if (S.cfg.noturnoDoisDias && cruza(p)) (map[addD(p.data, 1)] ||= []).push({ p, cont:true });
   });
   const emFerias = d => S.ferias.some(f => d >= f.inicio && d <= f.fim);
+  const nomeFolga = d => { const f = S.ferias.find(x => d >= x.inicio && d <= x.fim && x.desc); return f ? f.desc : ''; };
   let cells = '';
   for (let i = 0; i < rows*7; i++) {
     const d = addD(start, i), lst = sortBy(map[d] || [], x => (x.cont ? '0' : '1') + x.p.inicio);
     const bars = lst.slice(0, 3).map(({p, cont}) => { const l = loc(p.localId), tg = tagP(p), st = status(p), pas = p.data < HOJE; const badge = !cont && !priv() && pas ? (st === 'pago' ? '<b class="stb ok">✓</b>' : st === 'atrasado' ? '<b class="stb at">!</b>' : '') : ''; return `<i class="bar ${cont ? 'cont' : ''} ${pas ? 'passado' : ''} ${p.origem === 'coringa' && !cont ? 'cg' : ''}" style="--c:${corP(p)};--lc:${l.cor}" data-act="editP" data-id="${p.id}" ${cont ? '' : 'data-drag="1"'}>${p.importante && !cont ? '★' : ''}${esc(sigla(l))}${tg ? ' ' + esc(tg) : ''}${badge}</i>`; }).join('');
-    cells += `<button class="dia ${d < HOJE ? 'pass' : ''} ${d.slice(0,7) !== ym ? 'fora' : ''} ${d === HOJE ? 'hoje' : ''} ${d === S.sel ? 'sel' : ''} ${emFerias(d) ? 'ferias' : ''}" data-act="dia" data-d="${d}"><span class="n">${+d.slice(8)}</span>${bars}${lst.length > 3 ? `<i class="mais">+${lst.length - 3}</i>` : ''}</button>`;
+    cells += `<button class="dia ${d < HOJE ? 'pass' : ''} ${d.slice(0,7) !== ym ? 'fora' : ''} ${d === HOJE ? 'hoje' : ''} ${d === S.sel ? 'sel' : ''} ${emFerias(d) ? 'ferias' : ''}" data-act="dia" data-d="${d}"><span class="n">${+d.slice(8)}</span>${bars}${lst.length > 3 ? `<i class="mais">+${lst.length - 3}</i>` : ''}${nomeFolga(d) ? `<i class="fname">${esc(nomeFolga(d))}</i>` : ''}</button>`;
   }
   const hdr = Array.from({length:7}, (_, i) => `<div>${SEMC[(i + ws) % 7]}</div>`).join('');
   const doMes = ps.filter(p => p.data.slice(0,7) === ym);
@@ -896,7 +898,7 @@ function vDia(d) {
     : espA == null ? (!g1 ? voltar('qLoc', '') : '') + `<span class="qlbl" style="--c:${loc(locA).cor}">${esc(loc(locA).nome)}</span>` + es.map(e => `<button class="chip" style="--c:${e.t ? corTag(e.t) : loc(locA).cor}" data-act="qEsp" data-id="${esc(e.t)}"><span class="dot"></span>${esc(e.t || 'Geral')} <span class="muted">${e.ms.length}</span></button>`).join('')
     : (es.length > 1 ? voltar('qEspVolta', '') : !g1 ? voltar('qLoc', '') : '') + `<span class="qlbl" style="--c:${loc(locA).cor}">${esc(sigla(loc(locA)))}${espA ? ' · ' + esc(espA) : ''}</span>` + es.find(e => e.t === espA).ms.map(m => `<button class="chip" style="--c:${corModelo(m)}" data-act="addMod" data-id="${m.id}"><span class="dot"></span>${esc(m.nome)}</button>`).join('');
   return `<div class="diatit">${dataLonga(d)}${d === HOJE ? '<small>hoje</small>' : ''}</div>
-    ${fer.map(f => `<div class="fer"><span><b>${esc(f.desc || 'Férias')}</b> · ${ddmm(f.inicio)} a ${ddmm(f.fim)}</span><button class="btn sm g" data-act="editFer" data-id="${f.id}">Editar</button></div>`).join('')}
+    ${fer.map(f => `<div class="fer"><span><b>${esc(f.desc || 'Folga')}</b> · ${ddmm(f.inicio)} a ${ddmm(f.fim)}</span><button class="btn sm g" data-act="editFer" data-id="${f.id}">Editar</button></div>`).join('')}
     ${ont.map(p => `<div class="muted" style="margin-bottom:6px">Continuação: ${esc(loc(p.localId).nome)} até ${p.fim}</div>`).join('')}
     ${lst.length ? lst.map(p => cardP(p, {home:true})).join('') : `<div class="vazio">Nenhum plantão neste dia.</div>`}
     <div class="qadd">${qadd}<button class="chip" data-act="novoP">${ic('plus')}Personalizado</button></div>`;
@@ -907,7 +909,7 @@ function vLista() {
   const fer = S.ferias.filter(f => f.fim >= HOJE && f.inicio <= lim);
   if (!ps.length && !fer.length) return `<div class="vazio">Nenhum plantão nos próximos meses.</div>`;
   let out = '', cur = '';
-  fer.forEach(f => out += `<div class="fer"><span><b>${esc(f.desc || 'Férias')}</b> · ${ddmm(f.inicio)} a ${ddmm(f.fim)}</span><button class="btn sm g" data-act="editFer" data-id="${f.id}">Editar</button></div>`);
+  fer.forEach(f => out += `<div class="fer"><span><b>${esc(f.desc || 'Folga')}</b> · ${ddmm(f.inicio)} a ${ddmm(f.fim)}</span><button class="btn sm g" data-act="editFer" data-id="${f.id}">Editar</button></div>`);
   ps.forEach(p => {
     if (p.data !== cur) { cur = p.data; const dd = diffD(p.data, HOJE); out += `<div class="dsep"><span>${dataLonga(p.data)}</span><span>${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'}</span></div>`; }
     out += cardP(p, {home:true});
@@ -1247,7 +1249,7 @@ function vAjustes() {
   ${tagsUsadas().length ? `<div class="h">Especialidades<span class="sub">cor na agenda</span></div><div class="card">${tagsUsadas().map(t => `<div class="li" style="flex-wrap:wrap"><span class="sq" style="--c:${corTag(t)};width:auto;padding:0 8px">${esc(t)}</span><div class="cores" style="flex:1;gap:6px">${CORES.map(([c, n]) => `<button class="cor ${c === corTag(t) ? 'on' : ''}" style="--c:${c};width:26px;height:26px" data-act="tagCor" data-t="${esc(t)}" data-v="${c}" aria-label="${n}"></button>`).join('')}<label class="cor custom" style="width:26px;height:26px"><input type="color" value="${corTag(t)}" data-tagcustom="${esc(t)}"></label></div></div>`).join('')}</div>` : ''}
 
   <div class="h">Férias e folgas<button class="btn sm p" data-act="novaFer">${ic('plus')}Período</button></div>
-  <div class="card">${S.ferias.length ? sortBy(S.ferias, f => f.inicio).reverse().map(f => `<div class="li"><div class="g"><b>${esc(f.desc || 'Férias')}</b><span class="mono">${ddmmaa(f.inicio)} a ${ddmmaa(f.fim)}</span></div><button class="ib" data-act="editFer" data-id="${f.id}" aria-label="Editar">${ic('ed')}</button></div>`).join('') : `<div class="muted">Marque férias, folgas ou congressos para vê-los no calendário.</div>`}</div>
+  <div class="card">${S.ferias.length ? sortBy(S.ferias, f => f.inicio).reverse().map(f => `<div class="li"><div class="g"><b>${esc(f.desc || 'Folga')}</b><span class="mono">${ddmmaa(f.inicio)} a ${ddmmaa(f.fim)}</span></div><button class="ib" data-act="editFer" data-id="${f.id}" aria-label="Editar">${ic('ed')}</button></div>`).join('') : `<div class="muted">Marque férias, folgas ou congressos para vê-los no calendário.</div>`}</div>
 
   <div class="h">Dados</div>
   <div class="card">
@@ -1638,17 +1640,17 @@ function formPagarLocal(lid) {
 
 /* ---------- Férias ---------- */
 function formFerias(id) {
-  const fr = id ? S.ferias.find(x => x.id === id) : { id: uid(), inicio: S.sel || HOJE, fim: addD(S.sel || HOJE, 6), desc:'Férias' };
+  const fr = id ? S.ferias.find(x => x.id === id) : { id: uid(), inicio: S.sel || HOJE, fim: addD(S.sel || HOJE, 6), desc:'' };
   const novo = !id;
   const b = openSheet(novo ? 'Férias ou folga' : 'Editar período', `<form id="ff">
-    <label class="f"><span>Descrição</span><input class="in" name="desc" value="${esc(fr.desc)}" list="descs"><datalist id="descs"><option>Férias</option><option>Folga</option><option>Congresso</option><option>Viagem</option></datalist></label>
+    <label class="f"><span>Nome (opcional, aparece na agenda)</span><input class="in" name="desc" value="${esc(fr.desc || '')}" list="descs" placeholder="Ex.: Férias, Congresso, Viagem"><datalist id="descs"><option>Férias</option><option>Folga</option><option>Congresso</option><option>Viagem</option></datalist></label>
     <div class="row"><label class="f"><span>Início</span><input class="in" type="date" name="inicio" value="${fr.inicio}" required></label><label class="f"><span>Fim</span><input class="in" type="date" name="fim" value="${fr.fim}" required></label></div>
     <button class="btn p w" type="submit">Salvar</button>
     ${!novo ? `<div class="btns" style="margin-top:8px"><button class="btn d w" type="button" data-act2="delF">${ic('lixo')}Excluir</button></div>` : ''}
   </form>`);
   const f = b.querySelector('#ff');
   const d = b.querySelector('[data-act2=delF]'); if (d) d.onclick = async () => { closeSheet(); await del('ferias', fr.id); toast('Período excluído'); };
-  f.onsubmit = async e => { e.preventDefault(); const o = { ...fr, desc: f.desc.value.trim() || 'Férias', inicio: f.inicio.value, fim: f.fim.value < f.inicio.value ? f.inicio.value : f.fim.value }; closeSheet(); await put('ferias', o); toast('Período salvo'); };
+  f.onsubmit = async e => { e.preventDefault(); const o = { ...fr, desc: f.desc.value.trim(), inicio: f.inicio.value, fim: f.fim.value < f.inicio.value ? f.inicio.value : f.fim.value }; closeSheet(); await put('ferias', o); toast('Período salvo'); };
 }
 
 /* ---------- Novo (+) ---------- */
