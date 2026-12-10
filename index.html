@@ -212,7 +212,7 @@ input,select,textarea{font-size:16px}
 .prs{border-top:1px solid var(--linha2)}
 .gtog{display:block;width:100%;text-align:left}
 .gh svg{width:16px;height:16px;vertical-align:-3px;color:var(--cinza)}
-.pr{display:grid;grid-template-columns:78px 1fr auto 86px;align-items:center;gap:6px;width:100%;text-align:left;padding:7px 0;border-bottom:1px solid var(--linha2);font-size:13px}
+.pr{display:grid;grid-template-columns:96px 1fr auto 82px;align-items:center;gap:6px;width:100%;text-align:left;padding:7px 0;border-bottom:1px solid var(--linha2);font-size:13px}
 .pr:last-child{border-bottom:0}
 .pr .d{color:var(--cinza)}.pr .v{text-align:right;font-weight:600}
 .pr .s{text-align:right;font-size:12px;display:flex;align-items:center;justify-content:flex-end;gap:4px}
@@ -237,6 +237,26 @@ input,select,textarea{font-size:16px}
 .tut-dots{display:flex;gap:6px;justify-content:center;margin-bottom:14px}
 .tut-dots i{width:7px;height:7px;border-radius:50%;background:var(--linha)}
 .tut-dots i.on{background:var(--roxo);width:18px;border-radius:4px}
+.tb tr.fz td{background:#F4F2ED;color:var(--cinza)}
+.tb tr.afaz td.dt{font-weight:700;color:var(--tinta)}
+.po{font-size:11.5px;color:var(--cinza2)}
+.pr.fz{background:#F6F4EF}
+.pr.afaz .d{font-weight:600;color:var(--tinta)}
+.pr .t{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.pr .t .po{display:inline}
+.h .segp{display:inline-flex;width:auto;font-family:Inter}
+.h .segp button{height:30px;font-size:10.5px;padding:0 10px}
+.fl .g .feito-b,.fl .g .afz{display:inline}
+.fl.fz{background:#F3F1EC}
+.fl .g .fo{font-size:12px;color:var(--cinza2)}
+.afz{font-family:Inter,sans-serif;font-size:10.5px;font-weight:600;color:var(--roxo);border:1px solid var(--roxo-md);border-radius:3px;padding:0 5px;margin-left:4px}
+.feito-b{font-family:Inter,sans-serif;font-size:10.5px;font-weight:600;color:var(--cinza);background:#EFECE6;border-radius:3px;padding:0 5px;margin-left:4px;letter-spacing:.2px}
+.pc-o{font-size:12px;color:var(--cinza2);margin-top:1px}
+.dia.pass .n{color:var(--cinza2)}
+.dia .bar.passado{text-decoration:line-through;text-decoration-thickness:1px}
+.dia .bar.cg::after{content:'';position:absolute;right:2px;top:2px;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.75}
+.dia .bar.passado.cg::after{right:15px}
+svg.mini-ch{width:13px;height:13px;margin-left:-2px;opacity:.6}
 .det{border:1px solid var(--linha);border-radius:4px;background:var(--branco);padding:10px 12px;margin-bottom:12px}
 .det summary{font-size:14px;color:var(--cinza);cursor:pointer}
 .det summary span{color:var(--tinta);font-family:var(--mono)}
@@ -379,9 +399,9 @@ const FB_CFG = {
 };
 const FBV = '10.14.1';
 const DOMINIO = '@plantonista.app';
-const VERSAO = '2.3';
+const VERSAO = '2.4';
 let HAVIA_CACHE = false; try { HAVIA_CACHE = Object.keys(localStorage).some(k => k.startsWith('plantonista:cache:')); } catch (e) {} // já usava o app antes desta versão
-const NOTAS_VERSAO = 'O usuário pode ter qualquer caractere: símbolos, números, pontos e acentos.';
+const NOTAS_VERSAO = 'Origem do plantão (Fixo ou Coringa, com o nome de quem você pegou), plantões feitos destacados em todo o app, gráfico fiel ao que já foi recebido e relatório reorganizado com filtro por local ou especialidade.';
 
 /* ---------- Ícones ---------- */
 const IC = {
@@ -437,6 +457,11 @@ const cruza = p => p.inicio && p.fim && tm(p.fim) <= tm(p.inicio) && tm(p.fim) >
 const hh = m => { m = Math.round(m); const h = Math.floor(m/60), r = m%60; return r ? `${h}h${p2(r)}` : `${h}h`; };
 const total = p => (p.dividido ? (+p.parte||0) : (+p.valor||0)) + (+p.extra||0);
 const ef = r => r.pago ? (+r.valorPago || 0) : total(r); // valor efetivo: o recebido, se pago; senão o esperado
+const feito = p => !p.sal && Date.now() >= pd(p.data).getTime() + (tm(p.inicio) + dur(p)) * 60000;
+const turno = p => (tm(p.inicio) >= 18 * 60 || tm(p.inicio) < 5 * 60) ? 'noturno' : 'diurno';
+const horaH = t => { const [h, m] = (t || '0:00').split(':'); return `${+h}h${m && m !== '00' ? m : ''}`; };
+const horarioTxt = p => `${horaH(p.inicio)}-${horaH(p.fim)} ${turno(p)}`;
+const origemTxt = p => p.origem === 'fixo' ? 'Fixo' : p.origem === 'coringa' ? 'Coringa' + (p.de ? ' · de ' + p.de : '') : '';
 const desconto = p => p.dividido ? Math.max(0, (+p.valor||0) - (+p.parte||0)) : 0;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const sortBy = (arr, f) => arr.slice().sort((a,b) => { const x = f(a), y = f(b); return x < y ? -1 : x > y ? 1 : 0; });
@@ -794,7 +819,8 @@ function cardP(p, o = {}) {
     <div class="pc-b"></div>
     <button class="pc-m" data-act="editP" data-id="${p.id}">
       <div class="pc-t">${p.importante ? '<span class="star">★</span>' : ''}${esc(l.nome)}${tagP(p) ? ` <span class="tagp">${esc(tagP(p))}</span>` : ''}</div>
-      <div class="pc-s mono">${o.data ? ddmm(p.data) + ' ' + SEMC[dow(p.data)] + ' · ' : ''}${p.inicio}–${p.fim} · ${hh(dur(p))}</div>
+      <div class="pc-s mono">${o.data ? ddmm(p.data) + ' ' + SEMC[dow(p.data)] + ' · ' : ''}${horarioTxt(p)} · ${hh(dur(p))}${feito(p) ? ' <span class="feito-b">✓ feito</span>' : ''}</div>
+      ${origemTxt(p) ? `<div class="pc-o">${esc(origemTxt(p))}</div>` : ''}
       ${p.extra ? `<div class="pc-n">+ ${esconde ? 'adicional' : money(p.extra)}${p.extraDesc ? ' · ' + esc(p.extraDesc) : ''}</div>` : ''}
       ${p.dividido ? `<div class="pc-n" style="font-style:normal">÷ Dividido com ${esc(p.colega || 'colega')}${esconde ? '' : ` · −${money(desconto(p))} (cheio ${money(p.valor)})`}</div>` : ''}
       ${p.nota ? `<div class="pc-n">${esc(p.nota)}</div>` : ''}
@@ -818,7 +844,7 @@ function vAgenda() {
   const locs = locaisAtivos();
   const fGrupos = locs.map(l => ({ l, ts: [...new Set([...S.plantoes.filter(p => p.localId === l.id).map(tagP), ...modsDe(l.id).map(tagModelo)].filter(Boolean))].sort() }));
   const fT = S.cfg.filtroTag || [], fL = S.cfg.filtro || [];
-  const filtros = locs.length > 1 || fGrupos.some(g => g.ts.length) ? `<div class="filtros">${fGrupos.map(({l, ts}) => `<div class="fgrp" style="--lc:${l.cor}"><button class="chip ${fL.includes(l.id) ? 'on' : ''}" style="--c:${l.cor}" data-act="filtro" data-id="${l.id}"><span class="dot"></span>${esc(l.nome)}</button>${ts.map(t => `<button class="chip mini ${fT.includes(l.id + '|' + t) ? 'on' : ''}" style="--c:${corTag(t)}" data-act="filtroTag" data-id="${esc(l.id + '|' + t)}"><span class="dot"></span>${esc(t)}</button>`).join('')}</div>`).join('')}${fL.length || fT.length ? `<button class="chip" data-act="filtroLimpa">Todos</button>` : ''}</div>` : '';
+  const filtros = locs.length > 1 || fGrupos.some(g => g.ts.length) ? `<div class="filtros">${fGrupos.map(({l, ts}) => `<div class="fgrp" style="--lc:${l.cor}"><button class="chip ${fL.includes(l.id) ? 'on' : ''}" style="--c:${l.cor}" data-act="filtro" data-id="${l.id}"><span class="dot"></span>${esc(l.nome)}${ts.length ? ' ' + ic(fL.includes(l.id) || fT.some(k => k.startsWith(l.id + '|')) ? 'up' : 'dn', 'mini-ch') : ''}</button>${(fL.includes(l.id) || fT.some(k => k.startsWith(l.id + '|')) ? ts : []).map(t => `<button class="chip mini ${fT.includes(l.id + '|' + t) ? 'on' : ''}" style="--c:${corTag(t)}" data-act="filtroTag" data-id="${esc(l.id + '|' + t)}"><span class="dot"></span>${esc(t)}</button>`).join('')}</div>`).join('')}${fL.length || fT.length ? `<button class="chip" data-act="filtroLimpa">Todos</button>` : ''}</div>` : '';
   const intro = !S.locais.length ? `<div class="dica" style="margin-bottom:14px"><b>Comece por aqui:</b> cadastre seus locais de trabalho e seus modelos de plantão em <b>Ajustes</b>. Depois é só tocar no <b>+</b>.<div style="margin-top:8px"><button class="btn sm p" data-act="novoLocal">Cadastrar primeiro local</button></div></div>` : '';
   const instala = isIOS && !isStandalone && !localStorage.getItem(LS('dicaInstala')) ? `<div class="dica" style="margin-bottom:14px">Para usar como app e receber lembretes: no Safari, toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>. <button class="btn sm g" data-act="okInstala">Entendi</button></div>` : '';
   if (S.modo === 'lista') return top + instala + intro + filtros + vLista();
@@ -837,8 +863,8 @@ function vAgenda() {
   let cells = '';
   for (let i = 0; i < rows*7; i++) {
     const d = addD(start, i), lst = sortBy(map[d] || [], x => (x.cont ? '0' : '1') + x.p.inicio);
-    const bars = lst.slice(0, 3).map(({p, cont}) => { const l = loc(p.localId), tg = tagP(p), st = status(p), pas = p.data < HOJE; const badge = !cont && !priv() && pas ? (st === 'pago' ? '<b class="stb ok">✓</b>' : st === 'atrasado' ? '<b class="stb at">!</b>' : '') : ''; return `<i class="bar ${cont ? 'cont' : ''} ${pas ? 'passado' : ''}" style="--c:${corP(p)};--lc:${l.cor}" data-act="editP" data-id="${p.id}" ${cont ? '' : 'data-drag="1"'}>${p.importante && !cont ? '★' : ''}${esc(sigla(l))}${tg ? ' ' + esc(tg) : ''}${badge}</i>`; }).join('');
-    cells += `<button class="dia ${d.slice(0,7) !== ym ? 'fora' : ''} ${d === HOJE ? 'hoje' : ''} ${d === S.sel ? 'sel' : ''} ${emFerias(d) ? 'ferias' : ''}" data-act="dia" data-d="${d}"><span class="n">${+d.slice(8)}</span>${bars}${lst.length > 3 ? `<i class="mais">+${lst.length - 3}</i>` : ''}</button>`;
+    const bars = lst.slice(0, 3).map(({p, cont}) => { const l = loc(p.localId), tg = tagP(p), st = status(p), pas = p.data < HOJE; const badge = !cont && !priv() && pas ? (st === 'pago' ? '<b class="stb ok">✓</b>' : st === 'atrasado' ? '<b class="stb at">!</b>' : '') : ''; return `<i class="bar ${cont ? 'cont' : ''} ${pas ? 'passado' : ''} ${p.origem === 'coringa' && !cont ? 'cg' : ''}" style="--c:${corP(p)};--lc:${l.cor}" data-act="editP" data-id="${p.id}" ${cont ? '' : 'data-drag="1"'}>${p.importante && !cont ? '★' : ''}${esc(sigla(l))}${tg ? ' ' + esc(tg) : ''}${badge}</i>`; }).join('');
+    cells += `<button class="dia ${d < HOJE ? 'pass' : ''} ${d.slice(0,7) !== ym ? 'fora' : ''} ${d === HOJE ? 'hoje' : ''} ${d === S.sel ? 'sel' : ''} ${emFerias(d) ? 'ferias' : ''}" data-act="dia" data-d="${d}"><span class="n">${+d.slice(8)}</span>${bars}${lst.length > 3 ? `<i class="mais">+${lst.length - 3}</i>` : ''}</button>`;
   }
   const hdr = Array.from({length:7}, (_, i) => `<div>${SEMC[(i + ws) % 7]}</div>`).join('');
   const doMes = ps.filter(p => p.data.slice(0,7) === ym);
@@ -896,9 +922,10 @@ function vFin() {
   const linha = r => {
     const l = loc(r.localId), st = status(r), tg = r.sal ? '' : tagP(r);
     const quando = r.pago ? `pago ${ddmm(r.dataPago)}` : !r.prev ? 'sem data de pagamento' : st === 'atrasado' ? `atrasado · era ${ddmm(r.prev)}` : `pagamento ${ddmm(r.prev)}`;
-    const origem = r.sal ? `Salário de ${mesCurto(r.ref)}` : `${ddmm(r.data)} ${SEMC[dow(r.data)]} · ${hh(dur(r))}`;
-    return `<div class="fl ${st}" style="--lc:${l.cor}">
-      <button class="g" ${r.sal ? '' : `data-act="editP" data-id="${r.id}"`}><b>${esc(l.nome)}${tg ? ` <span class="tagp" style="--c:${corTag(tg)}">${esc(tg)}</span>` : ''}</b><span class="mono">${origem}</span><span class="q">${st === 'atrasado' ? '<i class="exc">!</i>' : ''}${quando}</span>${r.dividido ? `<span>÷ ${esc(r.colega || 'colega')} · −${money(desconto(r))} do cheio ${money(r.valor)}</span>` : ''}</button>
+    const fz = !r.sal && feito(r);
+    const origem = r.sal ? `Salário de ${mesCurto(r.ref)}` : `${ddmm(r.data)} ${SEMC[dow(r.data)]} · ${horarioTxt(r)}`;
+    return `<div class="fl ${st} ${fz && !r.pago && st !== 'atrasado' ? 'fz' : ''}" style="--lc:${l.cor}">
+      <button class="g" ${r.sal ? '' : `data-act="editP" data-id="${r.id}"`}><b>${esc(l.nome)}${tg ? ` <span class="tagp" style="--c:${corTag(tg)}">${esc(tg)}</span>` : ''}</b><span class="mono">${origem}${fz ? ' <span class="feito-b">✓ feito</span>' : !r.sal ? ' <span class="afz">a fazer</span>' : ''}</span>${!r.sal && origemTxt(r) ? `<span class="fo">${esc(origemTxt(r))}</span>` : ''}<span class="q">${st === 'atrasado' ? '<i class="exc">!</i>' : ''}${quando}</span>${r.dividido ? `<span>÷ ${esc(r.colega || 'colega')} · −${money(desconto(r))} do cheio ${money(r.valor)}</span>` : ''}</button>
       <div class="v mono">${money(ef(r))}</div>
       <button class="fpay" data-act="${r.pago ? 'despagar' : 'pagar'}" data-id="${r.id}" aria-label="${r.pago ? 'Desfazer pagamento' : 'Marcar como pago'}">${ic('ok')}</button></div>`;
   };
@@ -996,7 +1023,8 @@ const cardGrupo = (nome, cor, g, lcor) => `<div class="gcard" style="--c:${cor};
 function listaGrupo(x, mostraTag, recolhe, pref) {
   const g = x.g, linhas = sortBy(x.it, r => r.sal ? r.ref + '-99' : r.data + r.inicio).map(r => {
     const st = status(r), tg = !r.sal && mostraTag ? tagP(r) : '';
-    return `<button class="pr ${st}" ${r.sal ? '' : `data-act="editP" data-id="${r.id}"`}><span class="d mono">${r.sal ? 'Salário ' + mesCurto(r.ref) : ddmm(r.data) + ' ' + SEMC[dow(r.data)]}</span><span class="t">${tg ? `<span class="tagp" style="--c:${corTag(tg)}">${esc(tg)}</span>` : ''}${r.dividido ? `<span class="muted">÷ ${esc(r.colega || 'colega')}</span>` : ''}</span><span class="v mono">${money(ef(r))}</span><span class="s">${st === 'pago' ? '✓ pago' : st === 'atrasado' ? '! atrasado' : 'em aberto'}</span></button>`;
+    const fz = !r.sal && feito(r);
+    return `<button class="pr ${st} ${fz ? 'fz' : 'afaz'}" ${r.sal ? '' : `data-act="editP" data-id="${r.id}"`}><span class="d mono">${r.sal ? 'Salário ' + mesCurto(r.ref) : (fz ? '✓ ' : '') + ddmm(r.data) + ' ' + SEMC[dow(r.data)]}</span><span class="t">${tg ? `<span class="tagp" style="--c:${corTag(tg)}">${esc(tg)}</span>` : ''}${!r.sal && origemTxt(r) ? `<span class="po">${esc(origemTxt(r))}</span>` : ''}${r.dividido ? `<span class="muted">÷ ${esc(r.colega || 'colega')}</span>` : ''}</span><span class="v mono">${money(ef(r))}</span><span class="s">${st === 'pago' ? '✓ pago' : st === 'atrasado' ? '! atrasado' : 'em aberto'}</span></button>`;
   }).join('');
   const k = (pref || '') + x.nome, ab = !recolhe || (S.espOpen || {})[k];
   return `<div class="glist" style="--lc:${x.lcor || x.cor}">${recolhe ? `<button class="gtog" data-act="espTog" data-id="${esc(k)}">` : '<div>'}<div class="gh"><b>${x.tag ? `<span class="tagp tagg" style="--c:${x.cor}">${esc(x.tag)}</span> <small class="gloc">${esc(x.lnome)}</small>` : esc(x.lnome || x.nome)}</b><span>${g.n} ${g.n === 1 ? 'plantão' : 'plantões'} · ${hh(g.min)}${recolhe ? ' ' + ic(ab ? 'up' : 'dn') : ''}</span></div>
@@ -1013,16 +1041,17 @@ function gruposEsp(ps) {
 }
 // Gráfico do período escolhido: por local (barras) e, se o período tiver mais de um mês, mês a mês
 function chartPeriodo(ps, sals, paraPDF) {
-  const VERDE = '#1F7A4D', ABERTO = '#E9B44C', F = paraPDF ? 'Helvetica, Arial, sans-serif' : 'Inter, sans-serif';
+  // Fiel aos dados: o trilho branco é o total; o verde preenche só o que já foi recebido.
+  const VERDE = '#1F7A4D', F = paraPDF ? 'Helvetica, Arial, sans-serif' : 'Inter, sans-serif';
   const gl = gruposLocal(ps, sals);
-  const W = 600, rh = 72, H1 = gl.length * rh + 6;
-  const max = Math.max(1, ...gl.map(x => x.g.tot));
-  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H1}" width="${W}" height="${H1}" role="img" aria-label="Recebido e em aberto por local">`;
+  const W = 600, rh = 104, H1 = gl.length * rh + 4, max = Math.max(1, ...gl.map(x => x.g.tot));
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H1}" width="${W}" height="${H1}" role="img" aria-label="Recebido por local">`;
   gl.forEach((x, i) => {
-    const y = i * rh + 4, wr = (x.g.rec / max) * W, wa = (x.g.ab / max) * W;
-    s += `<rect x="0" y="${y}" width="5" height="16" fill="${x.cor}"/><text x="11" y="${y + 13}" font-family="${F}" font-size="17" font-weight="600" fill="#17141F">${esc(x.nome)}</text><text x="${W}" y="${y + 13}" text-anchor="end" font-family="${F}" font-size="16" font-weight="600" fill="#17141F">${money(x.g.tot)}</text>`;
-    s += `<rect x="0" y="${y + 22}" width="${W}" height="16" fill="#F1EEE7"/><rect x="0" y="${y + 22}" width="${wr}" height="16" fill="${VERDE}"/><rect x="${wr}" y="${y + 22}" width="${wa}" height="16" fill="${ABERTO}"/>`;
-    s += `<text x="0" y="${y + 58}" font-family="${F}" font-size="14" font-weight="600" fill="${VERDE}">Recebido ${money(x.g.rec)}</text><text x="${W}" y="${y + 58}" text-anchor="end" font-family="${F}" font-size="14" font-weight="600" fill="#B06A00">Em aberto ${money(x.g.ab)}</text>`;
+    const y = i * rh + 2, wt = Math.max(8, x.g.tot / max * W), wr = x.g.tot ? x.g.rec / x.g.tot * wt : 0, pct = x.g.tot ? Math.round(x.g.rec / x.g.tot * 100) : 0;
+    s += `<rect x="0" y="${y + 2}" width="5" height="22" rx="1" fill="${x.cor}"/><text x="13" y="${y + 20}" font-family="${F}" font-size="22" font-weight="600" fill="#17141F">${esc(x.nome)}</text><text x="${W}" y="${y + 20}" text-anchor="end" font-family="${F}" font-size="21" font-weight="700" fill="#17141F">${money(x.g.tot)}</text>`;
+    s += `<rect x="1" y="${y + 34}" width="${wt - 2}" height="26" rx="13" fill="#FFFFFF" stroke="#CFC9BC" stroke-width="1.5"/>`;
+    if (wr > 0) s += `<clipPath id="cp${i}${paraPDF ? 'p' : ''}"><rect x="1" y="${y + 34}" width="${wt - 2}" height="26" rx="13"/></clipPath><rect x="1" y="${y + 34}" width="${wr}" height="26" fill="${VERDE}" clip-path="url(#cp${i}${paraPDF ? 'p' : ''})"/>`;
+    s += `<text x="0" y="${y + 86}" font-family="${F}" font-size="18" font-weight="600" fill="${VERDE}">${pct}% recebido · ${money(x.g.rec)}</text><text x="${W}" y="${y + 86}" text-anchor="end" font-family="${F}" font-size="18" fill="#5B5670">falta ${money(x.g.ab)}</text>`;
   });
   s += '</svg>';
   let meses = [];
@@ -1031,17 +1060,18 @@ function chartPeriodo(ps, sals, paraPDF) {
   else if (R.tipo === 'tudo' || R.tipo === 'periodo') { const ms = [...ps.map(p => p.data.slice(0, 7)), ...sals.map(x => x.ref)].sort(); if (ms.length && ms[0] !== ms[ms.length - 1]) { let m = ms[0]; while (m <= ms[ms.length - 1] && meses.length < 36) { meses.push(m); m = addM(m, 1); } } }
   let s2 = '';
   if (meses.length > 1) {
-    const dados = meses.map(m => { const it = [...ps.filter(p => p.data.slice(0, 7) === m), ...sals.filter(x => x.ref === m)]; const g = grupoRel(it); return { m, rec: g.rec, ab: g.ab }; });
-    const mx = Math.max(1, ...dados.map(d => d.rec + d.ab)), H = 210, pb = 24, pt = 18, gap = 6, bw = (W - gap * (meses.length - 1)) / meses.length, sc = v => v / mx * (H - pb - pt);
-    s2 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Mês a mês" style="margin-top:14px">`;
-    dados.forEach((d, i) => { const x = i * (bw + gap), hr = sc(d.rec), ha = sc(d.ab), y0 = H - pb, t = d.rec + d.ab;
-      s2 += `<rect x="${x}" y="${y0 - hr}" width="${bw}" height="${hr}" fill="${VERDE}"/><rect x="${x}" y="${y0 - hr - ha}" width="${bw}" height="${ha}" fill="${ABERTO}"/>`;
-      if (t) s2 += `<text x="${x + bw / 2}" y="${y0 - hr - ha - 4}" text-anchor="middle" font-family="${F}" font-size="10" fill="#17141F">${t >= 1000 ? (t / 1000).toFixed(1).replace('.', ',') + 'k' : Math.round(t)}</text>`;
+    const dados = meses.map(m => { const it = [...ps.filter(p => p.data.slice(0, 7) === m), ...sals.filter(x => x.ref === m)]; const g = grupoRel(it); return { m, rec: g.rec, tot: g.tot }; });
+    const mx = Math.max(1, ...dados.map(d => d.tot)), H = 200, pb = 24, pt = 18, gap = 8, bw = (W - gap * (meses.length - 1)) / meses.length, sc = v => v / mx * (H - pb - pt);
+    s2 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Mês a mês" style="margin-top:16px">`;
+    dados.forEach((d, i) => { const x = i * (bw + gap), ht = sc(d.tot), hr = sc(d.rec), y0 = H - pb;
+      if (d.tot) s2 += `<rect x="${x + .75}" y="${y0 - ht}" width="${bw - 1.5}" height="${ht}" rx="3" fill="#FFFFFF" stroke="#CFC9BC" stroke-width="1.5"/>`;
+      if (d.rec) s2 += `<rect x="${x + .75}" y="${y0 - hr}" width="${bw - 1.5}" height="${hr}" rx="3" fill="${VERDE}"/>`;
+      if (d.tot) s2 += `<text x="${x + bw / 2}" y="${y0 - ht - 5}" text-anchor="middle" font-family="${F}" font-size="10.5" fill="#17141F">${d.tot >= 1000 ? (d.tot / 1000).toFixed(1).replace('.', ',') + 'k' : Math.round(d.tot)}</text>`;
       s2 += `<text x="${x + bw / 2}" y="${H - 7}" text-anchor="middle" font-family="${F}" font-size="11" font-weight="600" fill="#5B5670">${MESC[+d.m.slice(5) - 1].toUpperCase()}</text>`; });
-    s2 += `<line x1="0" x2="${W}" y1="${H - pb}" y2="${H - pb}" stroke="#17141F"/></svg>`;
+    s2 += `<line x1="0" x2="${W}" y1="${H - pb}" y2="${H - pb}" stroke="#CFC9BC"/></svg>`;
   }
   if (paraPDF) return [s, s2].filter(Boolean);
-  return s + s2 + `<div class="leg"><span><i style="background:${VERDE}"></i>Recebido</span><span><i style="background:${ABERTO}"></i>Em aberto</span></div>`;
+  return s + s2 + `<div class="leg"><span><i style="background:${VERDE}"></i>Recebido</span><span><i style="background:#fff;border:1.5px solid #CFC9BC"></i>Ainda não recebido</span></div>`;
 }
 function svgParaPNG(svg) {
   return new Promise(res => {
@@ -1071,21 +1101,20 @@ function vRel() {
     <div class="h" style="font-size:26px">${esc(P.txt)}</div>
     ${triHTML(G, true)}
     <div class="rbar"><span style="width:${G.tot ? Math.round(G.rec / G.tot * 100) : 0}%"></span></div>
-    <div class="muted" style="font-size:13px;margin-top:6px">${G.n} ${G.n === 1 ? 'plantão' : 'plantões'} · ${z.dias} dia${z.dias === 1 ? '' : 's'} · ${hh(G.min)}${sals.length ? ' · inclui salário' : ''}${G.atr ? ` · <b style="color:var(--verm)">${money(G.atr)} atrasado</b>` : ''}</div>
+    <div class="muted" style="font-size:13px;margin-top:6px">${G.n} ${G.n === 1 ? 'plantão' : 'plantões'} (${ps.filter(feito).length} feito${ps.filter(feito).length === 1 ? '' : 's'} · ${ps.length - ps.filter(feito).length} a fazer) · ${z.dias} dia${z.dias === 1 ? '' : 's'} · ${hh(G.min)}${sals.length ? ' · inclui salário' : ''}${G.atr ? ` · <b style="color:var(--verm)">${money(G.atr)} atrasado</b>` : ''}</div>
     <div class="muted" style="font-size:12px;margin-top:4px">${P.ciclo ? 'Plantões cujo pagamento está previsto para a data do ciclo.' : pagBase ? 'Pela data do pagamento: igual ao Financeiro.' : R.tipo === 'tudo' ? 'Todos os plantões registrados.' : 'Todos os valores são deste período, pela data do plantão.'}</div>
     <div class="btns" style="margin-top:12px"><button class="btn" data-act="pdf">${ic('dl')}PDF</button><button class="btn" data-act="csvRel">${ic('dl')}CSV</button></div>`;
-  if (ps.length || sals.length) html += `<div class="h">Recebido × em aberto</div><div class="card chart">${chartPeriodo(ps, sals)}</div>`;
-  const gl = gruposLocal(ps, sals), ge = gruposEsp(ps);
-  if (gl.length) html += `<div class="h">Por local</div>` + gl.map(x => listaGrupo(x, true, true, 'L:')).join('');
-  if (ge.length > 1 || (ge[0] && ge[0].tag)) html += `<div class="h">Por especialidade</div>` + ge.map(x => listaGrupo(x, false, true, 'E:')).join('');
+  if (ps.length || sals.length) html += `<div class="h">Recebido por local</div><div class="card chart">${chartPeriodo(ps, sals)}</div>`;
+  if (ps.length) html += `<div class="h">Plantões<span class="sub">${ps.filter(feito).length} de ${ps.length} feitos</span></div><div class="card tbw"><table class="tb"><thead><tr><th>Data</th><th>Local</th><th>Horário</th><th class="r">Valor</th><th>Status</th></tr></thead><tbody>${ps.map(p => { const fz = feito(p); return `<tr class="${fz ? 'fz' : 'afaz'}"><td class="mono dt">${fz ? '✓ ' : ''}${ddmm(p.data)} ${SEMC[dow(p.data)]}</td><td class="wrap">${esc(loc(p.localId).nome)}${tagP(p) ? ' ' + esc(tagP(p)) : ''}${p.importante ? ' ★' : ''}${origemTxt(p) ? `<br><span class="po">${esc(origemTxt(p))}</span>` : ''}${p.dividido ? `<br><span class="muted">÷ ${esc(p.colega || 'colega')} −${money(desconto(p))}</span>` : ''}</td><td class="mono">${horarioTxt(p)}</td><td class="r">${money(p.pago ? p.valorPago : total(p))}</td><td>${chipSt(status(p))}</td></tr>`; }).join('')}</tbody></table></div>`;
+  else html += `<div class="vazio" style="margin-top:16px">Nenhum plantão neste período.</div>`;
+  const gl = gruposLocal(ps, sals), ge = gruposEsp(ps), temEsp = ge.length > 1 || (ge[0] && ge[0].tag), ag = temEsp && R.agrup === 'esp' ? 'esp' : 'local';
+  if (gl.length) html += `<div class="h">Detalhado${temEsp ? `<span class="seg segp"><button class="${ag === 'local' ? 'on' : ''}" data-act="relAgrup" data-v="local">Por local</button><button class="${ag === 'esp' ? 'on' : ''}" data-act="relAgrup" data-v="esp">Por especialidade</button></span>` : ''}</div>` + (ag === 'esp' ? ge.map(x => listaGrupo(x, false, true, 'E:')).join('') : gl.map(x => listaGrupo(x, true, true, 'L:')).join(''));
   const atr = [...ps, ...sals].filter(r => !r.pago && r.prev && r.prev < HOJE);
   if (atr.length) html += `<div class="h">Pagamentos atrasados</div><div class="card tbw"><table class="tb"><thead><tr><th>Local</th><th>Referente</th><th>Previsto</th><th class="r">Atraso</th><th class="r">Valor</th></tr></thead><tbody>${sortBy(atr, r => r.prev).map(r => `<tr><td>${esc(loc(r.localId).nome)}</td><td class="mono">${r.sal ? 'Salário ' + mesCurto(r.ref) : ddmm(r.data)}</td><td class="mono">${ddmm(r.prev)}</td><td class="r">${diffD(HOJE, r.prev)}d</td><td class="r">${money(total(r))}</td></tr>`).join('')}</tbody></table></div>`;
   if (R.tipo === 'tudo' || R.tipo === 'ano') {
     const meses = [...new Set([...ps.map(p => p.data.slice(0,7)), ...sals.map(s => s.ref)])].sort().reverse();
     if (meses.length) html += `<div class="h">Histórico por mês</div><div class="card tbw"><table class="tb"><thead><tr><th>Mês</th><th class="r">Plant.</th><th class="r">Horas</th><th class="r">Total</th><th class="r">Recebido</th><th class="r">Aberto</th></tr></thead><tbody>${meses.map(m => { const a = ps.filter(p => p.data.slice(0,7) === m), b = sals.filter(s => s.ref === m), q = resumo(a, b); return `<tr><td>${cap(mesCurto(m))}</td><td class="r">${q.n}</td><td class="r">${hh(q.min)}</td><td class="r">${money(q.trab)}</td><td class="r">${money(q.rec)}</td><td class="r">${money(q.aReceber)}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
-  if (ps.length) html += `<div class="h">Plantões<span class="sub">${ps.length}</span></div><div class="card tbw"><table class="tb"><thead><tr><th>Data</th><th>Local</th><th>Horário</th><th class="r">Valor</th><th>Status</th></tr></thead><tbody>${ps.map(p => `<tr><td class="mono">${ddmm(p.data)}</td><td class="wrap">${esc(loc(p.localId).nome)}${tagP(p) ? ' ' + esc(tagP(p)) : ''}${p.importante ? ' ★' : ''}${p.dividido ? `<br><span class="muted">÷ ${esc(p.colega || 'colega')} −${money(desconto(p))}</span>` : ''}</td><td class="mono">${p.inicio}–${p.fim}</td><td class="r">${money(p.pago ? p.valorPago : total(p))}</td><td>${chipSt(status(p))}</td></tr>`).join('')}</tbody></table></div>`;
-  else html += `<div class="vazio" style="margin-top:16px">Nenhum plantão neste período.</div>`;
   return html;
 }
 let PDFLIB = null;
@@ -1131,12 +1160,15 @@ async function gerarPDF() {
   // Gráfico do período
   const svgs = (ps.length || sals.length) ? chartPeriodo(ps, sals, true) : [];
   if (svgs.length) {
-    secao('Recebido × em aberto'); y += 2;
-    for (const sv of svgs) { const im = await svgParaPNG(sv); if (!im) continue; const iw = W - 2 * M, ih = iw * im.h / im.w; if (y + ih > 280) { doc.addPage(); y = 18; } doc.addImage(im.url, 'PNG', M, y, iw, ih); y += ih + 3; }
-    doc.setFontSize(8); doc.setFillColor(31, 122, 77); doc.rect(M, y, 3, 3, 'F'); doc.setTextColor(...CINZA); doc.text('Recebido', M + 4.5, y + 2.6); doc.setFillColor(233, 180, 76); doc.rect(M + 24, y, 3, 3, 'F'); doc.text('Em aberto', M + 28.5, y + 2.6); y += 10;
+    secao('Recebido por local'); y += 2;
+    for (const sv of svgs) { const im = await svgParaPNG(sv); if (!im) continue; const iw = Math.min(W - 2 * M, 130), ih = iw * im.h / im.w; if (y + ih > 280) { doc.addPage(); y = 18; } doc.addImage(im.url, 'PNG', M, y, iw, ih); y += ih + 3; }
+    doc.setFontSize(8); doc.setFillColor(31, 122, 77); doc.rect(M, y, 3, 3, 'F'); doc.setTextColor(...CINZA); doc.text('Recebido', M + 4.5, y + 2.6); doc.setDrawColor(207, 201, 188); doc.setLineWidth(0.3); doc.rect(M + 24, y, 3, 3, 'S'); doc.text('Ainda não recebido', M + 28.5, y + 2.6); y += 10;
   }
   const dir = { halign: 'right' };
   const corCols = { 3: { halign: 'right', fontStyle: 'bold' }, 4: { halign: 'right', textColor: [31, 122, 77] }, 5: { halign: 'right', textColor: [168, 100, 0] }, 1: dir, 2: dir };
+  secao(`Plantões (${ps.length}) - ${ps.filter(feito).length} feitos, ${ps.length - ps.filter(feito).length} a fazer`);
+  tabela(['Data', 'Local', 'Origem', 'Horário', 'Valor', 'Pagamento'], ps.map(p => [ddmmaa(p.data) + ' ' + SEMC[dow(p.data)] + (feito(p) ? '\n(feito)' : '\n(a fazer)'), loc(p.localId).nome + (tagP(p) ? ' - ' + tagP(p) : '') + (p.importante ? ' *' : '') + (p.dividido ? `\nDividido com ${p.colega || 'colega'} (-${money(desconto(p))})` : ''), origemTxt(p) || '—', horarioTxt(p), money(p.pago ? p.valorPago : total(p)), p.pago ? 'Pago ' + ddmmaa(p.dataPago) : (p.prev ? (status(p) === 'atrasado' ? 'Atrasado · ' : 'Previsto ') + ddmmaa(p.prev) : '—')]),
+    { columnStyles: { 4: dir }, didParseCell: d => { if (d.section !== 'body') return; const p = ps[d.row.index], fz = feito(p); if (fz) d.cell.styles.fillColor = [244, 242, 237]; if (d.column.index === 0 && !fz) d.cell.styles.fontStyle = 'bold'; if (d.column.index === 2) d.cell.styles.textColor = CINZA; if (d.column.index === 1) { d.cell.styles.textColor = hexRgb(loc(p.localId).cor); d.cell.styles.fontStyle = 'bold'; } if (d.column.index === 5) { const st = status(p); d.cell.styles.textColor = st === 'pago' ? [31, 122, 77] : st === 'atrasado' ? [180, 35, 24] : [176, 106, 0]; d.cell.styles.fontStyle = 'bold'; } } });
   const linhaG = x => [x.nome, x.g.n, hh(x.g.min), money(x.g.tot), money(x.g.rec), money(x.g.ab)];
   const cab = (a) => [a, 'Plantões', 'Horas', rotTot(), 'Recebido', 'Em aberto'];
   const gl = gruposLocal(ps, sals), ge = gruposEsp(ps);
@@ -1147,8 +1179,8 @@ async function gerarPDF() {
     let xx = M; doc.text(t1, xx, y + 4.5); xx += doc.getTextWidth(t1) + 6; doc.setTextColor(31, 122, 77); doc.text(t2, xx, y + 4.5); xx += doc.getTextWidth(t2) + 6; doc.setTextColor(176, 106, 0); doc.text(t3, xx, y + 4.5);
     y += 6;
     const it = sortBy(x.it, r => r.sal ? r.ref + '-99' : r.data + r.inicio);
-    tabela(['Data', mostraTag ? 'Especialidade' : 'Horário', 'Valor', 'Situação'], it.map(r => { const st = status(r); return [r.sal ? 'Salário ' + mesCurto(r.ref) : ddmmaa(r.data) + ' ' + SEMC[dow(r.data)], r.sal ? '' : mostraTag ? (tagP(r) || '—') : r.inicio + '–' + r.fim, money(ef(r)), (st === 'pago' ? 'Pago ' + ddmmaa(r.dataPago) : st === 'atrasado' ? 'Atrasado (era ' + ddmmaa(r.prev) + ')' : 'Em aberto' + (r.prev ? ' · pgto ' + ddmmaa(r.prev) : '')) + (r.dividido ? ' · dividido com ' + (r.colega || 'colega') : '')]; }),
-      { styles: { ...base.styles, fontSize: 8 }, columnStyles: { 2: dir }, didParseCell: d => { if (d.section === 'body' && d.column.index === 3 && status(it[d.row.index]) === 'atrasado') d.cell.styles.fontStyle = 'bold'; } });
+    tabela(['Data', mostraTag ? 'Especialidade' : 'Horário', 'Origem', 'Valor', 'Situação'], it.map(r => { const st = status(r); return [r.sal ? 'Salário ' + mesCurto(r.ref) : ddmmaa(r.data) + ' ' + SEMC[dow(r.data)] + (feito(r) ? ' (feito)' : ''), r.sal ? '' : mostraTag ? (tagP(r) || '—') : horarioTxt(r), r.sal ? '' : (origemTxt(r) || '—'), money(ef(r)), (st === 'pago' ? 'Pago ' + ddmmaa(r.dataPago) : st === 'atrasado' ? 'Atrasado (era ' + ddmmaa(r.prev) + ')' : 'Em aberto' + (r.prev ? ' · pgto ' + ddmmaa(r.prev) : '')) + (r.dividido ? ' · dividido com ' + (r.colega || 'colega') : '')]; }),
+      { styles: { ...base.styles, fontSize: 8 }, columnStyles: { 3: dir }, didParseCell: d => { if (d.section !== 'body') return; const r = it[d.row.index]; if (!r.sal && feito(r)) d.cell.styles.fillColor = [244, 242, 237]; if (d.column.index === 2) d.cell.styles.textColor = CINZA; if (d.column.index === 4) { const st = status(r); d.cell.styles.textColor = st === 'pago' ? [31, 122, 77] : st === 'atrasado' ? [180, 35, 24] : [176, 106, 0]; d.cell.styles.fontStyle = st === 'atrasado' ? 'bold' : 'normal'; } } });
     y -= 3;
   });
   if (gl.length) { secao('Por local'); tabela(cab('Local'), gl.map(linhaG), { columnStyles: corCols }); listasPDF(gl, true); y += 3; }
@@ -1157,9 +1189,6 @@ async function gerarPDF() {
   if (atr.length) { secao('Pagamentos atrasados'); tabela(['Local', 'Referente', 'Previsto', 'Atraso', 'Valor'], atr.map(r => [loc(r.localId).nome, r.sal ? 'Salário ' + mesCurto(r.ref) : ddmmaa(r.data), ddmmaa(r.prev), diffD(HOJE, r.prev) + ' dias', money(total(r))]), { columnStyles: { 3: dir, 4: dir }, headStyles: { ...base.headStyles, fillColor: [255, 241, 214], textColor: [154, 91, 0] } }); }
   const divs = ps.filter(p => p.dividido);
   if (divs.length) { secao('Plantões divididos'); tabela(['Data', 'Local', 'Colega', 'Valor cheio', 'Descontado', 'Sua parte'], divs.map(p => [ddmmaa(p.data), loc(p.localId).nome + (tagP(p) ? ' · ' + tagP(p) : ''), p.colega || '—', money(p.valor), money(desconto(p)), money(total(p))]), { columnStyles: { 3: dir, 4: dir, 5: dir } }); }
-  secao(`Plantões (${ps.length})`);
-  tabela(['Data', 'Local', 'Horário', 'Horas', 'Valor', 'Pagamento', 'Obs.'], ps.map(p => [ddmmaa(p.data) + ' ' + SEMC[dow(p.data)], loc(p.localId).nome + (tagP(p) ? ' · ' + tagP(p) : '') + (p.importante ? ' ★' : ''), p.inicio + '–' + p.fim, hh(dur(p)), money(p.pago ? p.valorPago : total(p)), p.pago ? 'Pago ' + ddmmaa(p.dataPago) : (p.prev ? (status(p) === 'atrasado' ? 'Atrasado · ' : 'Previsto ') + ddmmaa(p.prev) : '—'), [p.dividido ? `Dividido com ${p.colega || 'colega'} (-${money(desconto(p))})` : '', p.extraDesc, p.nota].filter(Boolean).join(' · ')]),
-    { columnStyles: { 3: dir, 4: dir, 6: { cellWidth: 40 } }, didParseCell: d => { if (d.section === 'body' && d.column.index === 1) { const p = ps[d.row.index]; d.cell.styles.textColor = hexRgb(loc(p.localId).cor); d.cell.styles.fontStyle = 'bold'; } } });
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...CINZA); doc.text(`Informações referentes a ${ddmmaa(HOJE)} às ${horaGer} · Plantonista · página ${i} de ${n}`, W / 2, 290, { align: 'center' }); }
   const nome = `plantonista-${P.txt.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.pdf`;
@@ -1323,11 +1352,14 @@ function formModelo(id, localPre) {
     <div class="row"><label class="f"><span>Início</span><input class="in" type="time" name="inicio" value="${m.inicio}" required></label><label class="f"><span>Fim</span><input class="in" type="time" name="fim" value="${m.fim}" required></label></div>
     <div class="muted" data-dur style="margin:-4px 0 12px"></div>
     <label class="f"><span>Valor</span><input class="in mono" name="valor" inputmode="decimal" value="${m.valor ? String(m.valor).replace('.', ',') : ''}" placeholder="0,00"></label>
+    <label class="f"><span>Origem padrão</span><div class="seg" data-orig><button type="button" data-o="fixo" class="${(m.origem || 'fixo') === 'fixo' ? 'on' : ''}">Fixo</button><button type="button" data-o="coringa" class="${m.origem === 'coringa' ? 'on' : ''}">Coringa</button></div></label>
+    <input type="hidden" name="origem" value="${m.origem || 'fixo'}">
     <label class="f"><span>Observação padrão</span><input class="in" name="nota" value="${esc(m.nota || '')}"></label>
     <div class="btns"><button class="btn p w" type="submit">Salvar</button></div>
     ${!novo ? `<div class="btns" style="margin-top:8px"><button class="btn d w" type="button" data-act2="delMod">${ic('lixo')}Excluir modelo</button></div>` : ''}
   </form>`);
   const f = b.querySelector('#fm');
+  b.querySelectorAll('[data-o]').forEach(x => x.onclick = () => { f.origem.value = x.dataset.o; b.querySelectorAll('[data-o]').forEach(y => y.classList.toggle('on', y === x)); });
   const du = () => { const d = dur({ inicio:f.inicio.value, fim:f.fim.value }); b.querySelector('[data-dur]').textContent = d ? `Duração: ${hh(d)}${tm(f.fim.value) <= tm(f.inicio.value) ? ' (termina no dia seguinte)' : ''}` : ''; };
   f.inicio.oninput = f.fim.oninput = du; du();
   const d2 = b.querySelector('[data-act2=delMod]');
@@ -1335,7 +1367,7 @@ function formModelo(id, localPre) {
   f.onsubmit = async e => {
     e.preventDefault();
     const l = loc(f.localId.value);
-    const o = { ...m, localId: f.localId.value, inicio: f.inicio.value, fim: f.fim.value, valor: num(f.valor.value), nota: f.nota.value.trim() };
+    const o = { ...m, origem: f.origem.value || 'fixo', localId: f.localId.value, inicio: f.inicio.value, fim: f.fim.value, valor: num(f.valor.value), nota: f.nota.value.trim() };
     o.nome = f.nome.value.trim() || `${sigla(l)} ${hh(dur(o))} ${tm(o.inicio) >= 18*60 || tm(o.inicio) < 5*60 ? 'noturno' : 'diurno'}`;
     o.tag = f.tag.value.trim() || tagAuto(o.nome, l);
     closeSheet(); await put('modelos', o); toast(novo ? 'Modelo criado' : 'Modelo salvo');
@@ -1363,14 +1395,14 @@ function gerarDatas(base, rep) {
 }
 function novoDeModelo(m, data) {
   const l = loc(m.localId);
-  return { id: uid(), localId: m.localId, data, inicio: m.inicio, fim: m.fim, valor: +m.valor || 0, extra: 0, extraDesc:'', nota: m.nota || '', importante:false, semLembrete:false, pago:false, valorPago:0, dataPago:'', prev: prevPag(l, data), notaSolicitada:'', modeloId: m.id, tag: tagModelo(m) };
+  return { id: uid(), localId: m.localId, data, inicio: m.inicio, fim: m.fim, valor: +m.valor || 0, extra: 0, extraDesc:'', nota: m.nota || '', importante:false, semLembrete:false, pago:false, valorPago:0, dataPago:'', prev: prevPag(l, data), notaSolicitada:'', origem: m.origem || 'fixo', de: '', modeloId: m.id, tag: tagModelo(m) };
 }
 function formPlantao(id, preset = {}) {
   if (!S.locais.length) { toast('Cadastre um local primeiro'); return formLocal(); }
   const ex = id ? S.plantoes.find(x => x.id === id) : null;
   if (id && !ex) return;
   const novo = !ex;
-  const p = ex ? { ...ex } : Object.assign({ id: uid(), localId: locaisAtivos()[0]?.id || S.locais[0].id, data: S.sel || HOJE, inicio:'07:00', fim:'19:00', valor:'', extra:'', extraDesc:'', nota:'', importante:false, semLembrete:false, pago:false, valorPago:0, dataPago:'', prev:'', notaSolicitada:'' }, preset);
+  const p = ex ? { ...ex } : Object.assign({ id: uid(), origem: 'fixo', de: '', localId: locaisAtivos()[0]?.id || S.locais[0].id, data: S.sel || HOJE, inicio:'07:00', fim:'19:00', valor:'', extra:'', extraDesc:'', nota:'', importante:false, semLembrete:false, pago:false, valorPago:0, dataPago:'', prev:'', notaSolicitada:'' }, preset);
   if (novo && !p.prev) p.prev = prevPag(loc(p.localId), p.data);
   const mods = sortBy(S.modelos, m => m.ordem ?? 0);
   const listaLocais = sortBy(S.locais.filter(l => !l.arquivado || l.id === p.localId), l => l.ordem ?? 0);
@@ -1378,6 +1410,9 @@ function formPlantao(id, preset = {}) {
   const b = openSheet(novo ? 'Novo plantão' : 'Editar plantão', `<form id="fp">
     ${novo && mods.length ? `<label class="f" style="margin-bottom:6px"><span>Usar um modelo</span></label><div class="chips" style="margin-bottom:8px">${gruposMod().map(g => `<button type="button" class="chip" style="--c:${g.l.cor}" data-grp="${g.l.id}"><span class="dot"></span>${esc(g.l.nome)}</button>`).join('')}</div>${gruposMod().map(g => `<div class="chips hide" data-esps="${g.l.id}" style="margin-bottom:8px;padding-left:10px;border-left:3px solid ${g.l.cor}">${espDe(g.l.id).map(e => `<button type="button" class="chip" style="--c:${e.t ? corTag(e.t) : g.l.cor}" data-esp="${esc(g.l.id + '|' + e.t)}"><span class="dot"></span>${esc(e.t || 'Geral')}</button>`).join('')}</div>${espDe(g.l.id).map(e => `<div class="chips hide" data-mods="${esc(g.l.id + '|' + e.t)}" style="margin-bottom:14px;padding-left:22px">${e.ms.map(m => `<button type="button" class="chip" style="--c:${corModelo(m)}" data-mod="${m.id}">${esc(m.nome)}</button>`).join('')}</div>`).join('')}`).join('')}` : ''}
     <label class="f"><span>Local</span><select class="in" name="localId">${listaLocais.map(l => `<option value="${l.id}" ${l.id === p.localId ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select></label>
+    <label class="f"><span>Origem</span><div class="seg" data-orig><button type="button" data-o="fixo" class="${p.origem === 'fixo' ? 'on' : ''}">Fixo</button><button type="button" data-o="coringa" class="${p.origem === 'coringa' ? 'on' : ''}">Coringa</button></div></label>
+    <input type="hidden" name="origem" value="${p.origem || ''}">
+    <label class="f ${p.origem === 'coringa' ? '' : 'hide'}" data-de><span>Peguei o plantão de</span><input class="in" name="de" value="${esc(p.de || '')}" list="colegas-de" placeholder="Nome do colega" autocapitalize="words"><datalist id="colegas-de">${[...new Set(S.plantoes.map(x => x.de).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
     <label class="f"><span>Especialidade / nome do plantão</span><input class="in" name="tag" value="${esc(tagP(p))}" placeholder="CM, PED…" list="tags-p" autocapitalize="characters"><datalist id="tags-p">${[...new Set([...S.modelos.map(tagModelo), ...S.plantoes.map(tagP)].filter(Boolean))].map(t => `<option value="${esc(t)}">`).join('')}</datalist></label>
     <label class="f"><span>Data</span><input class="in" type="date" name="data" value="${p.data}" required></label>
     <div class="row"><label class="f"><span>Início</span><input class="in" type="time" name="inicio" value="${p.inicio}" required></label><label class="f"><span>Fim</span><input class="in" type="time" name="fim" value="${p.fim}" required></label></div>
@@ -1438,9 +1473,11 @@ function formPlantao(id, preset = {}) {
   f.dividido.onchange = () => { if (f.dividido.checked && !num(f.parte.value)) { f.parte.value = v(Math.round(num(f.valor.value) * 50) / 100); parteAuto = true; } ui(); };
   b.querySelector('[data-metade]').onclick = () => { f.parte.value = v(Math.round(num(f.valor.value) * 50) / 100); parteAuto = true; ui(); };
   ui();
+  const setOrig = o => { f.origem.value = o; b.querySelectorAll('[data-o]').forEach(y => y.classList.toggle('on', y.dataset.o === o)); b.querySelector('[data-de]').classList.toggle('hide', o !== 'coringa'); if (o === 'coringa') setTimeout(() => f.de.focus(), 50); };
+  b.querySelectorAll('[data-o]').forEach(x => x.onclick = () => setOrig(x.dataset.o));
   b.querySelectorAll('[data-grp]').forEach(x => x.onclick = () => { const id = x.dataset.grp, on = !x.classList.contains('on'); b.querySelectorAll('[data-grp]').forEach(y => y.classList.toggle('on', on && y === x)); b.querySelectorAll('[data-esps]').forEach(y => y.classList.toggle('hide', !on || y.dataset.esps !== id)); b.querySelectorAll('[data-mods]').forEach(y => y.classList.add('hide')); b.querySelectorAll('[data-esp]').forEach(y => y.classList.remove('on')); if (on) { f.localId.value = id; recalc(); ui(); const es = [...b.querySelectorAll('[data-esp]')].filter(y => y.dataset.esp.split('|')[0] === id); if (es.length === 1) es[0].click(); } });
   b.querySelectorAll('[data-esp]').forEach(x => x.onclick = () => { const k = x.dataset.esp, on = !x.classList.contains('on'); b.querySelectorAll('[data-esp]').forEach(y => y.classList.toggle('on', on && y === x)); b.querySelectorAll('[data-mods]').forEach(y => y.classList.toggle('hide', !on || y.dataset.mods !== k)); if (on) f.tag.value = k.slice(k.indexOf('|') + 1); });
-  b.querySelectorAll('[data-mod]').forEach(x => x.onclick = () => { const m = S.modelos.find(y => y.id === x.dataset.mod); f.localId.value = m.localId; f.inicio.value = m.inicio; f.fim.value = m.fim; f.valor.value = v(m.valor); f.tag.value = tagModelo(m); if (m.nota) f.nota.value = m.nota; p.modeloId = m.id; b.querySelectorAll('[data-mod]').forEach(y => y.classList.toggle('on', y === x)); recalc(); ui(); });
+  b.querySelectorAll('[data-mod]').forEach(x => x.onclick = () => { const m = S.modelos.find(y => y.id === x.dataset.mod); f.localId.value = m.localId; f.inicio.value = m.inicio; f.fim.value = m.fim; f.valor.value = v(m.valor); f.tag.value = tagModelo(m); if (m.nota) f.nota.value = m.nota; setOrig(m.origem || 'fixo'); p.modeloId = m.id; b.querySelectorAll('[data-mod]').forEach(y => y.classList.toggle('on', y === x)); recalc(); ui(); });
   if (f.pago) f.pago.onchange = () => { b.querySelector('[data-pago-box]').classList.toggle('hide', !f.pago.checked); if (f.pago.checked && !num(f.valorPago.value)) f.valorPago.value = v((f.dividido.checked ? num(f.parte.value) : num(f.valor.value)) + num(f.extra.value)); };
   // Repetição
   let wds = [], datas = [p.data];
@@ -1473,7 +1510,7 @@ function formPlantao(id, preset = {}) {
   };
   f.onsubmit = async e => {
     e.preventDefault();
-    const o = { ...p, tag: f.tag.value.trim(), localId: f.localId.value, data: f.data.value, inicio: f.inicio.value, fim: f.fim.value, valor: num(f.valor.value), extra: num(f.extra.value), extraDesc: num(f.extra.value) ? f.extraDesc.value.trim() : '', prev: f.prev.value || '', notaSolicitada: f.notaSolicitada.value || '', nota: f.nota.value.trim(), importante: f.importante.checked, semLembrete: f.semLembrete.checked, dividido: f.dividido.checked, colega: f.dividido.checked ? f.colega.value.trim() : '', parte: f.dividido.checked ? num(f.parte.value) : 0 };
+    const o = { ...p, origem: f.origem.value, de: f.origem.value === 'coringa' ? f.de.value.trim() : '', tag: f.tag.value.trim(), localId: f.localId.value, data: f.data.value, inicio: f.inicio.value, fim: f.fim.value, valor: num(f.valor.value), extra: num(f.extra.value), extraDesc: num(f.extra.value) ? f.extraDesc.value.trim() : '', prev: f.prev.value || '', notaSolicitada: f.notaSolicitada.value || '', nota: f.nota.value.trim(), importante: f.importante.checked, semLembrete: f.semLembrete.checked, dividido: f.dividido.checked, colega: f.dividido.checked ? f.colega.value.trim() : '', parte: f.dividido.checked ? num(f.parte.value) : 0 };
     if (f.pago) { o.pago = f.pago.checked; o.valorPago = o.pago ? (f.valorPago.value.trim() ? num(f.valorPago.value) : total(o)) : 0; o.dataPago = o.pago ? (f.dataPago.value || HOJE) : ''; }
     if (novo) {
       const rep = lerRep(), ds = gerarDatas(o.data, rep);
@@ -1488,7 +1525,7 @@ function formPlantao(id, preset = {}) {
       return;
     }
     const serie = p.serieId ? S.plantoes.filter(x => x.serieId === p.serieId && x.data > p.data && !x.pago) : [];
-    const campos = ['localId','tag','inicio','fim','valor','extra','extraDesc','nota','importante','semLembrete','dividido','colega','parte'];
+    const campos = ['localId','origem','de','tag','inicio','fim','valor','extra','extraDesc','nota','importante','semLembrete','dividido','colega','parte'];
     const mudou = campos.filter(k => o[k] !== p[k]);
     let escopo = 'este';
     if (serie.length && mudou.length) { escopo = await confirmar('Aplicar alteração', 'Este plantão faz parte de uma repetição.', [{t:'Só este', v:'este', cls:'p'}, {t:`Este e os próximos (${serie.length + 1})`, v:'prox'}]); if (!escopo) return; }
@@ -1663,11 +1700,11 @@ async function pushTeste() {
 /* =========================================================
    CSV / BACKUP
    ========================================================= */
-const CSV_COLS = ['data','local','especialidade','dividido_com','sua_parte','inicio','fim','horas','valor','adicional','desc_adicional','pago','valor_pago','data_pago','pagamento_previsto','pagamento_solicitado','importante','observacao'];
+const CSV_COLS = ['data','local','especialidade','origem','peguei_de','dividido_com','sua_parte','inicio','fim','horas','valor','adicional','desc_adicional','pago','valor_pago','data_pago','pagamento_previsto','pagamento_solicitado','importante','observacao'];
 function csvDe(ps) {
   const q = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const nf = v => String(+v || 0).replace('.', ',');
-  const linhas = ps.map(p => [p.data, loc(p.localId).nome, tagP(p), p.dividido ? (p.colega || 'colega') : '', p.dividido ? nf(p.parte) : '', p.inicio, p.fim, nf(Math.round(dur(p) / 6) / 10), nf(p.valor), nf(p.extra), p.extraDesc || '', p.pago ? 'sim' : 'nao', p.pago ? nf(p.valorPago) : '', p.dataPago || '', p.prev || '', p.notaSolicitada || '', p.importante ? 'sim' : 'nao', p.nota || ''].map(q).join(';'));
+  const linhas = ps.map(p => [p.data, loc(p.localId).nome, tagP(p), p.origem === 'coringa' ? 'coringa' : p.origem === 'fixo' ? 'fixo' : '', p.de || '', p.dividido ? (p.colega || 'colega') : '', p.dividido ? nf(p.parte) : '', p.inicio, p.fim, nf(Math.round(dur(p) / 6) / 10), nf(p.valor), nf(p.extra), p.extraDesc || '', p.pago ? 'sim' : 'nao', p.pago ? nf(p.valorPago) : '', p.dataPago || '', p.prev || '', p.notaSolicitada || '', p.importante ? 'sim' : 'nao', p.nota || ''].map(q).join(';'));
   return '﻿' + CSV_COLS.join(';') + '\n' + linhas.join('\n');
 }
 function baixar(nome, conteudo, tipo) {
@@ -1713,7 +1750,7 @@ function importarCSV() {
       let l = porNome(nome);
       if (!l) { l = { id: uid(), nome, sigla:'', cor: CORES[(S.locais.length + Object.keys(novosLocais).length) % CORES.length][0], tipo:'plantao', regra:'manual', ordem: S.locais.length + Object.keys(novosLocais).length }; novosLocais[nome.toLowerCase()] = l; ops.push({ col:'locais', obj:l }); }
       const pago = /^(sim|s|1|true|pago)$/i.test(g('pago'));
-      const p = { id: uid(), localId: l.id, tag: g('especialidade'), dividido: !!g('dividido_com'), colega: g('dividido_com'), parte: num(g('sua_parte')), data, inicio: normHora(g('inicio')) || '07:00', fim: normHora(g('fim')) || '19:00', valor: num(g('valor')), extra: num(g('adicional')), extraDesc: g('desc_adicional'), nota: g('observacao'), importante: /^(sim|s|1|true)$/i.test(g('importante')), semLembrete:false, pago, valorPago: pago ? (num(g('valor_pago')) || (g('dividido_com') ? num(g('sua_parte')) : num(g('valor'))) + num(g('adicional'))) : 0, dataPago: pago ? (normData(g('data_pago')) || data) : '', prev: normData(g('pagamento_previsto')) || prevPag(l, data), notaSolicitada: normData(g('pagamento_solicitado')) };
+      const p = { id: uid(), localId: l.id, tag: g('especialidade'), origem: /coringa/i.test(g('origem')) ? 'coringa' : /fixo/i.test(g('origem')) ? 'fixo' : '', de: g('peguei_de'), dividido: !!g('dividido_com'), colega: g('dividido_com'), parte: num(g('sua_parte')), data, inicio: normHora(g('inicio')) || '07:00', fim: normHora(g('fim')) || '19:00', valor: num(g('valor')), extra: num(g('adicional')), extraDesc: g('desc_adicional'), nota: g('observacao'), importante: /^(sim|s|1|true)$/i.test(g('importante')), semLembrete:false, pago, valorPago: pago ? (num(g('valor_pago')) || (g('dividido_com') ? num(g('sua_parte')) : num(g('valor'))) + num(g('adicional'))) : 0, dataPago: pago ? (normData(g('data_pago')) || data) : '', prev: normData(g('pagamento_previsto')) || prevPag(l, data), notaSolicitada: normData(g('pagamento_solicitado')) };
       ops.push({ col:'plantoes', obj:p });
     });
     const n = ops.filter(o => o.col === 'plantoes').length, nl = Object.keys(novosLocais).length;
@@ -1803,6 +1840,7 @@ document.addEventListener('click', async e => {
     case 'solicitar': { const p = S.plantoes.find(x => x.id === id); await put('plantoes', { ...p, notaSolicitada: HOJE }); return toast('Solicitação registrada'); }
     case 'relTipo': { const ant = S.rel.tipo; S.rel.tipo = a.dataset.v; if (S.rel.tipo === 'ciclo' && !S.rel.local) { S.rel.local = locaisOrd()[0]?.id || ''; S.rel.autoLocal = true; S.rel.ciclo = ''; } if (ant === 'ciclo' && S.rel.tipo !== 'ciclo' && S.rel.autoLocal) { S.rel.local = ''; S.rel.autoLocal = false; } return render(); }
     case 'pdf': return gerarPDF();
+    case 'relAgrup': S.rel.agrup = a.dataset.v; return render();
     case 'espTog': S.espOpen = S.espOpen || {}; S.espOpen[id] = !S.espOpen[id]; return render();
     case 'relBase': S.rel.base = a.dataset.v; return render();
     case 'atualizar': return atualizarApp();

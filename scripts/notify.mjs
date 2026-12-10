@@ -91,7 +91,7 @@ async function processUser(U) {
         const amanha = ps.filter(p => p.data === tomorrow).sort(ord);
         if (amanha.length) {
           const p = amanha[0], more = amanha.length - 1;
-          out.push({ key: 'vespera', data: { title: `Amanhã: ${nome(p.localId)}`, body: `${p.inicio}–${p.fim} · ${hh(dur(p))}` + (more ? `\nMais ${more} ${plural(more, 'plantão', 'plantões')} amanhã` : ''), view: 'agenda' } });
+          out.push({ key: 'vespera', data: { title: `Amanhã: ${nome(p.localId)}${p.tag ? ' ' + p.tag : ''}`, body: `${p.inicio}–${p.fim} · ${hh(dur(p))}${p.origem === 'coringa' && p.de ? ' · coringa de ' + p.de : ''}` + (more ? `\nMais ${more} ${plural(more, 'plantão', 'plantões')} amanhã` : ''), view: 'agenda' } });
         }
       }
       // 2. Antecedência antes do início
@@ -101,7 +101,7 @@ async function processUser(U) {
         for (const a of antes) {
           const key = `antes|${p.id}|${a}`;
           if (now.min >= start - a && now.min < start - a + WINDOW && now.min < start && !L[`${today}|${key}`] && !L[`${p.data}|${key}`]) {
-            out.push({ key, data: { title: `Em ${label(a)}: ${nome(p.localId)}`, body: `Começa às ${p.inicio} · termina às ${p.fim} (${hh(dur(p))})` + (p.nota ? `\n${p.nota}` : ''), view: 'agenda' } });
+            out.push({ key, data: { title: `Em ${label(a)}: ${nome(p.localId)}`, body: `Começa às ${p.inicio} · termina às ${p.fim} (${hh(dur(p))})${p.origem === 'coringa' && p.de ? ' · coringa de ' + p.de : ''}` + (p.nota ? `\n${p.nota}` : ''), view: 'agenda' } });
           }
         }
       }
