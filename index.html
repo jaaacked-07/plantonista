@@ -171,7 +171,9 @@ input,select,textarea{font-size:16px}
 .upd p{font-size:13px;color:#D9D3E8;margin:4px 0 10px}
 .upd .btns .btn{height:36px}
 .upd .btn:not(.p){background:transparent;color:#fff;border-color:#4A4459}
-.ola{font-family:var(--serif);font-size:19px;font-weight:600;color:var(--roxo-esc);margin:2px 0 6px}
+.ola{font-family:var(--serif);font-size:19px;font-weight:600;color:var(--roxo-esc);margin:2px 0 6px;display:flex;align-items:center;gap:10px}
+.agogo{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:4px;background:#7A2E3B;color:#fff;font-family:var(--cond);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+.agogo svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .cal.sw-l,#app.sw-l{animation:swl .22s ease-out}.cal.sw-r,#app.sw-r{animation:swr .22s ease-out}
 @keyframes swl{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
 @keyframes swr{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
@@ -412,6 +414,8 @@ const DOMINIO = '@plantonista.app';
 const VERSAO = '2.6';
 let HAVIA_CACHE = false; try { HAVIA_CACHE = Object.keys(localStorage).some(k => k.startsWith('plantonista:cache:')); } catch (e) {} // já usava o app antes desta versão
 // aberto pela página inicial (jaaacked-07.github.io): mostra o botão "Trocar de app". Quem usa o link solto não vê nada diferente.
+// a Agenda está ligada neste aparelho (só na conta dela): mostra o botão "Agenda →"
+const AGENDA_ON = (() => { try { return localStorage.getItem('hub.on') === '1' || !!localStorage.getItem('agenda.user'); } catch (e) { return false; } })();
 const HUB = (() => { try { return localStorage.getItem('hub.on') === '1'; } catch (e) { return false; } })();
 const NOTAS_VERSAO = 'Folgas e férias podem ter um nome, que aparece no calendário.';
 
@@ -849,7 +853,7 @@ function cardP(p, o = {}) {
    ========================================================= */
 function vAgenda() {
   const ym = S.mes, [y, m] = ym.split('-').map(Number);
-  const top = `<div class="ola">Olá, ${esc(nomeUsuario())}!</div><div class="top"><div class="titulo">${nomeMes(ym)}<small>${y}</small></div>
+  const top = `<div class="ola">Olá, ${esc(nomeUsuario())}!${AGENDA_ON ? `<button class="agogo" data-act="irAgenda">Agenda <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ''}</div><div class="top"><div class="titulo">${nomeMes(ym)}<small>${y}</small></div>
     <div class="top-acts">
       ${HUB ? `<button class="ib" data-act="hub" aria-label="Trocar de app" title="Trocar de app">${ic('apps')}</button>` : ''}
       <button class="ib" data-act="priv" aria-label="Privacidade">${ic(priv() ? 'eyeoff' : 'eye')}</button>
@@ -1858,6 +1862,7 @@ document.addEventListener('click', async e => {
     case 'hoje': S.mes = HOJE.slice(0,7); S.sel = HOJE; return render();
     case 'modo': S.modo = S.modo === 'mes' ? 'lista' : 'mes'; return render();
     case 'hub': location.href = '/'; return;
+    case 'irAgenda': location.href = '/jaaacked.agenda/'; return;
     case 'priv': S.cfg.privacidade = !S.cfg.privacidade; saveCfg(); return render();
     case 'filtro': { const f = new Set(S.cfg.filtro || []); f.has(id) ? f.delete(id) : f.add(id); S.cfg.filtro = [...f]; saveCfg(); return render(); }
     case 'filtroLimpa': S.cfg.filtro = []; S.cfg.filtroTag = []; saveCfg(); return render();
