@@ -411,6 +411,8 @@ const FBV = '10.14.1';
 const DOMINIO = '@plantonista.app';
 const VERSAO = '2.6';
 let HAVIA_CACHE = false; try { HAVIA_CACHE = Object.keys(localStorage).some(k => k.startsWith('plantonista:cache:')); } catch (e) {} // já usava o app antes desta versão
+// aberto pela página inicial (jaaacked-07.github.io): mostra o botão "Trocar de app". Quem usa o link solto não vê nada diferente.
+const HUB = (() => { try { return localStorage.getItem('hub.on') === '1'; } catch (e) { return false; } })();
 const NOTAS_VERSAO = 'Folgas e férias podem ter um nome, que aparece no calendário.';
 
 /* ---------- Ícones ---------- */
@@ -432,7 +434,8 @@ const IC = {
   copy:'<rect x="9" y="9" width="12" height="12" rx="1.5"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   dl:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>', ul:'<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>',
   star:'<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
-  sair:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'
+  sair:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  apps:'<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'
 };
 const ic = (n, cls='') => `<svg class="i ${cls}" viewBox="0 0 24 24">${IC[n]}</svg>`;
 
@@ -848,6 +851,7 @@ function vAgenda() {
   const ym = S.mes, [y, m] = ym.split('-').map(Number);
   const top = `<div class="ola">Olá, ${esc(nomeUsuario())}!</div><div class="top"><div class="titulo">${nomeMes(ym)}<small>${y}</small></div>
     <div class="top-acts">
+      ${HUB ? `<button class="ib" data-act="hub" aria-label="Trocar de app" title="Trocar de app">${ic('apps')}</button>` : ''}
       <button class="ib" data-act="priv" aria-label="Privacidade">${ic(priv() ? 'eyeoff' : 'eye')}</button>
       <button class="ib" data-act="modo" aria-label="Alternar visão">${ic(S.modo === 'mes' ? 'list' : 'cal')}</button>
     </div></div>`;
@@ -1263,6 +1267,7 @@ function vAjustes() {
   <div class="card">
     <div class="sw"><div class="t">Seu nome<span class="muted">Aparece no “Olá” da agenda.</span></div><input class="in" style="width:170px" data-cfgnome value="${esc(S.cfg.nome || '')}" placeholder="${esc(S.user)}" autocapitalize="words"></div>
     <div class="sw"><div class="t">Usuário de login<span class="muted mono">${esc(S.user)}</span></div><button class="btn sm" data-act="senha">Trocar senha</button></div>
+    ${HUB ? `<div class="sw"><div class="t">Trocar de app<span class="muted">Volta para a tela de escolha (Agenda ou Plantonista).</span></div><button class="btn sm" data-act="hub">${ic('apps')}Trocar</button></div>` : ''}
     <div class="sw"><div class="t">Sair deste aparelho</div><button class="btn sm d" data-act="sair">${ic('sair')}Sair</button></div>
   </div>
   <p class="muted" style="text-align:center;margin-top:20px"><span style="font-family:var(--mao);color:var(--roxo);font-size:20px">Plantonista</span> · versão ${VERSAO}</p>${Object.keys(pendLoad()).length ? `<p class="muted" style="text-align:center;margin-top:6px">${Object.keys(pendLoad()).length} alteração(ões) aguardando internet para ir à nuvem · <button class="link" data-act="enviarAgora">Enviar agora</button></p>` : ''}
@@ -1852,6 +1857,7 @@ document.addEventListener('click', async e => {
     case 'mesProx': return mudaMes(1);
     case 'hoje': S.mes = HOJE.slice(0,7); S.sel = HOJE; return render();
     case 'modo': S.modo = S.modo === 'mes' ? 'lista' : 'mes'; return render();
+    case 'hub': location.href = '/'; return;
     case 'priv': S.cfg.privacidade = !S.cfg.privacidade; saveCfg(); return render();
     case 'filtro': { const f = new Set(S.cfg.filtro || []); f.has(id) ? f.delete(id) : f.add(id); S.cfg.filtro = [...f]; saveCfg(); return render(); }
     case 'filtroLimpa': S.cfg.filtro = []; S.cfg.filtroTag = []; saveCfg(); return render();
@@ -2046,14 +2052,30 @@ function novidades() {
 }
 setTimeout(novidades, 1200);
 
+/* links vindos da Agenda: ?p=ID abre os detalhes do plantão; ?novo=AAAA-MM-DD abre o formulário de novo plantão */
+let deepFeito = false;
+function deepLink() {
+  if (deepFeito) return; const q = new URLSearchParams(location.search), pid = q.get('p'), nv = q.get('novo');
+  if (!pid && !nv) { deepFeito = true; return; }
+  let k = 0;
+  const tenta = () => {
+    const pronto = S.loaded.plantoes && S.loaded.locais && S.loaded.modelos;
+    if (!pronto && k++ < 60) return setTimeout(tenta, 150);
+    deepFeito = true; history.replaceState(null, '', location.pathname + (location.hash || ''));
+    S.view = 'agenda';
+    if (pid) { const pp = S.plantoes.find(x => x.id === pid); if (!pp) return render(); S.mes = pp.data.slice(0, 7); S.sel = pp.data; render(); verPlantao(pid); }
+    else { if (/^\d{4}-\d{2}-\d{2}$/.test(nv)) { S.mes = nv.slice(0, 7); S.sel = nv; } render(); formPlantao(null, { data: S.sel || HOJE }); }
+  };
+  tenta();
+}
 async function entrar(u) {
   S.uid = u.uid; S.user = emailUser(u.email);
-  if (localStorage.getItem(LS('perfil:' + u.uid))) { listen(); return render(); }
+  if (localStorage.getItem(LS('perfil:' + u.uid))) { listen(); render(); return deepLink(); }
   let temPerfil = true;
   try { const d = await FB.fs.getDoc(FB.fs.doc(FB.db, 'users', u.uid)); temPerfil = d.exists(); } catch (e) { temPerfil = !(e && e.code === 'permission-denied') ? true : false; }
   if (!temPerfil) return concluirCadastro(u);
   try { localStorage.setItem(LS('perfil:' + u.uid), '1'); } catch (e) {}
-  listen(); render();
+  listen(); render(); deepLink();
 }
 async function concluirCadastro(u, erro = '') {
   if (!erro) {
