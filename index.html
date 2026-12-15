@@ -1861,8 +1861,8 @@ document.addEventListener('click', async e => {
     case 'mesProx': return mudaMes(1);
     case 'hoje': S.mes = HOJE.slice(0,7); S.sel = HOJE; return render();
     case 'modo': S.modo = S.modo === 'mes' ? 'lista' : 'mes'; return render();
-    case 'hub': location.href = '/'; return;
-    case 'irAgenda': location.href = '/jaaacked.agenda/'; return;
+    case 'hub': location.href = '/jaaacked.central/'; return;
+    case 'irAgenda': location.href = location.pathname.startsWith('/jaaacked.central/') ? '/jaaacked.central/agenda/' : '/jaaacked.agenda/'; return;
     case 'priv': S.cfg.privacidade = !S.cfg.privacidade; saveCfg(); return render();
     case 'filtro': { const f = new Set(S.cfg.filtro || []); f.has(id) ? f.delete(id) : f.add(id); S.cfg.filtro = [...f]; saveCfg(); return render(); }
     case 'filtroLimpa': S.cfg.filtro = []; S.cfg.filtroTag = []; saveCfg(); return render();
