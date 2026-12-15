@@ -1,12 +1,16 @@
-const VERSION = 'plantonista-v28';
+const VERSION = 'plantonista-v29';
+// cache com nome único por endereço: a Agenda/Plantonista solto e a cópia dentro da Central ficam no mesmo site
+// e não podem apagar o cache um do outro (nem o dos outros apps do site)
+const CACHE = VERSION + '|' + self.registration.scope;
+const MEU = k => k.startsWith('plantonista-') && (k.endsWith('|' + self.registration.scope) || !k.includes('|'));
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon.png'];
 
 self.addEventListener('install', e => {
   // cache: 'reload' garante que a cópia salva é a versão nova, não uma antiga guardada pelo navegador
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => MEU(k) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const r = e.request;
@@ -18,7 +22,7 @@ self.addEventListener('fetch', e => {
   if (r.mode === 'navigate' || u.pathname.endsWith('/') || u.pathname.endsWith('index.html')) {
     // versão mais nova da internet (até 4 s); sem internet ou lenta, abre a cópia salva
     e.respondWith((async () => {
-      const c = await caches.open(VERSION);
+      const c = await caches.open(CACHE);
       const net = fetch(r, { cache: 'no-store' }).then(res => { if (res && res.ok) c.put('./index.html', res.clone()); return res; });
       try { const res = await Promise.race([net, new Promise(ok => setTimeout(() => ok(null), 4000))]); if (res) return res; } catch (_) {}
       const hit = await c.match('./index.html');
@@ -27,7 +31,7 @@ self.addEventListener('fetch', e => {
     })());
     return;
   }
-  e.respondWith(caches.open(VERSION).then(async c => {
+  e.respondWith(caches.open(CACHE).then(async c => {
     const hit = await c.match(r);
     const net = fetch(r).then(res => { if (res && (res.ok || res.type === 'opaque')) c.put(r, res.clone()); return res; }).catch(() => hit);
     return hit || net;
